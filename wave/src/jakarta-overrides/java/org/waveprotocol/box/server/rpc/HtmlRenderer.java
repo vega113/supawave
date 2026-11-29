@@ -2298,7 +2298,39 @@ public final class HtmlRenderer {
    * @param domain           the wave server domain
    * @param analyticsAccount Google Analytics account ID (may be null/empty)
    */
+  private static void appendCanonicalAndOpenGraph(StringBuilder sb, String title,
+      String description, String canonicalUrl, String ogType) {
+    if (canonicalUrl == null || canonicalUrl.isEmpty()) {
+      return;
+    }
+    String eTitle = escapeHtml(title);
+    String eDesc = escapeHtml(description);
+    String eCanonical = escapeHtml(canonicalUrl);
+    String eType = escapeHtml(ogType);
+    sb.append("<link rel=\"canonical\" href=\"").append(eCanonical).append("\">\n");
+    sb.append("<meta property=\"og:title\" content=\"").append(eTitle).append("\">\n");
+    sb.append("<meta property=\"og:description\" content=\"").append(eDesc)
+        .append("\">\n");
+    sb.append("<meta property=\"og:url\" content=\"").append(eCanonical).append("\">\n");
+    sb.append("<meta property=\"og:type\" content=\"").append(eType).append("\">\n");
+  }
+
+  private static String publicPageUrl(String siteUrl, String path) {
+    if (siteUrl == null || siteUrl.isEmpty()) {
+      return "";
+    }
+    if (siteUrl.endsWith("/")) {
+      siteUrl = siteUrl.substring(0, siteUrl.length() - 1);
+    }
+    return siteUrl + path;
+  }
+
   public static String renderLandingPage(String domain, String analyticsAccount) {
+    return renderLandingPage(domain, analyticsAccount, "");
+  }
+
+  public static String renderLandingPage(String domain, String analyticsAccount,
+      String siteUrl) {
     StringBuilder sb = new StringBuilder(16384);
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -2307,6 +2339,12 @@ public final class HtmlRenderer {
     sb.append("<link rel=\"alternate icon\" href=\"/static/favicon.ico\">\n");
     sb.append("<title>SupaWave - Real-time Collaborative Communication</title>\n");
     sb.append("<meta name=\"description\" content=\"SupaWave is a real-time collaborative communication platform. Create, share, and collaborate on conversations with rich media and live editing.\">\n");
+    appendCanonicalAndOpenGraph(sb,
+        "SupaWave - Real-time Collaborative Communication",
+        "SupaWave is a real-time collaborative communication platform. "
+            + "Create, share, and collaborate on conversations with rich media "
+            + "and live editing.",
+        publicPageUrl(siteUrl, "/"), "website");
     sb.append("<style>\n");
 
     // Reset & base
@@ -8297,6 +8335,10 @@ public final class HtmlRenderer {
    * Renders the Terms of Service page.
    */
   public static String renderTermsPage() {
+    return renderTermsPage("");
+  }
+
+  public static String renderTermsPage(String siteUrl) {
     StringBuilder sb = new StringBuilder(32768);
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -8304,6 +8346,12 @@ public final class HtmlRenderer {
     sb.append("<link rel=\"icon\" type=\"image/svg+xml\" href=\"/static/favicon.svg\">\n");
     sb.append("<link rel=\"alternate icon\" href=\"/static/favicon.ico\">\n");
     sb.append("<title>Terms of Service - SupaWave</title>\n");
+    sb.append("<meta name=\"description\" content=\"Terms of Service for "
+        + "SupaWave, the real-time collaborative communication platform.\">\n");
+    appendCanonicalAndOpenGraph(sb, "Terms of Service - SupaWave",
+        "Terms of Service for SupaWave, the real-time collaborative "
+            + "communication platform.",
+        publicPageUrl(siteUrl, "/terms"), "website");
     sb.append(LEGAL_PAGE_CSS);
     sb.append("</head>\n<body>\n");
 
@@ -8472,6 +8520,10 @@ public final class HtmlRenderer {
    * Renders the Privacy Policy page.
    */
   public static String renderPrivacyPage() {
+    return renderPrivacyPage("");
+  }
+
+  public static String renderPrivacyPage(String siteUrl) {
     StringBuilder sb = new StringBuilder(32768);
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -8479,6 +8531,12 @@ public final class HtmlRenderer {
     sb.append("<link rel=\"icon\" type=\"image/svg+xml\" href=\"/static/favicon.svg\">\n");
     sb.append("<link rel=\"alternate icon\" href=\"/static/favicon.ico\">\n");
     sb.append("<title>Privacy Policy - SupaWave</title>\n");
+    sb.append("<meta name=\"description\" content=\"Privacy Policy for "
+        + "SupaWave, including how we collect, use, and protect your data.\">\n");
+    appendCanonicalAndOpenGraph(sb, "Privacy Policy - SupaWave",
+        "Privacy Policy for SupaWave, including how we collect, use, and "
+            + "protect your data.",
+        publicPageUrl(siteUrl, "/privacy"), "website");
     sb.append(LEGAL_PAGE_CSS);
     sb.append("</head>\n<body>\n");
 
@@ -8648,6 +8706,10 @@ public final class HtmlRenderer {
    * Renders the Contact information page.
    */
   public static String renderContactPage() {
+    return renderContactPage("");
+  }
+
+  public static String renderContactPage(String siteUrl) {
     StringBuilder sb = new StringBuilder(8192);
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -8655,6 +8717,12 @@ public final class HtmlRenderer {
     sb.append("<link rel=\"icon\" type=\"image/svg+xml\" href=\"/static/favicon.svg\">\n");
     sb.append("<link rel=\"alternate icon\" href=\"/static/favicon.ico\">\n");
     sb.append("<title>Contact Us - SupaWave</title>\n");
+    sb.append("<meta name=\"description\" content=\"Contact the SupaWave team "
+        + "for support, feedback, privacy requests, or legal inquiries.\">\n");
+    appendCanonicalAndOpenGraph(sb, "Contact Us - SupaWave",
+        "Contact the SupaWave team for support, feedback, privacy requests, "
+            + "or legal inquiries.",
+        publicPageUrl(siteUrl, "/contact"), "website");
     sb.append(LEGAL_PAGE_CSS);
     sb.append("</head>\n<body>\n");
 
@@ -8718,6 +8786,10 @@ public final class HtmlRenderer {
    * @param domain the wave server domain
    */
   public static String renderContactPage(String email, String name, String domain) {
+    return renderContactPage(email, name, domain, "");
+  }
+
+  public static String renderContactPage(String email, String name, String domain, String siteUrl) {
     StringBuilder sb = new StringBuilder(16384);
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -8725,6 +8797,12 @@ public final class HtmlRenderer {
     sb.append("<link rel=\"icon\" type=\"image/svg+xml\" href=\"/static/favicon.svg\">\n");
     sb.append("<link rel=\"alternate icon\" href=\"/static/favicon.ico\">\n");
     sb.append("<title>Contact Us - SupaWave</title>\n");
+    sb.append("<meta name=\"description\" content=\"Contact the SupaWave team "
+        + "for support, feedback, privacy requests, or legal inquiries.\">\n");
+    appendCanonicalAndOpenGraph(sb, "Contact Us - SupaWave",
+        "Contact the SupaWave team for support, feedback, privacy requests, "
+            + "or legal inquiries.",
+        publicPageUrl(siteUrl, "/contact"), "website");
 
     // CSS
     sb.append("<style>\n");
@@ -9026,10 +9104,8 @@ public final class HtmlRenderer {
     String eTitle = escapeHtml(title);
     String eDesc = escapeHtml(description);
     String eCanonical = escapeHtml(canonicalUrl);
-    String eSiteUrl = escapeHtml(siteUrl);
     String eWaveId = escapeHtml(waveId);
     String eAuthor = escapeHtml(author);
-    String ogImageUrl = eSiteUrl + "/static/og-image.png";
 
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -9052,7 +9128,6 @@ public final class HtmlRenderer {
     sb.append("<meta property=\"og:type\" content=\"article\">\n");
     sb.append("<meta property=\"og:url\" content=\"").append(eCanonical).append("\">\n");
     sb.append("<meta property=\"og:site_name\" content=\"SupaWave\">\n");
-    sb.append("<meta property=\"og:image\" content=\"").append(ogImageUrl).append("\">\n");
     if (datePublished != null) {
       sb.append("<meta property=\"article:published_time\" content=\"")
           .append(escapeHtml(datePublished)).append("\">\n");
@@ -9066,7 +9141,6 @@ public final class HtmlRenderer {
     sb.append("<meta name=\"twitter:card\" content=\"summary\">\n");
     sb.append("<meta name=\"twitter:title\" content=\"").append(eTitle).append("\">\n");
     sb.append("<meta name=\"twitter:description\" content=\"").append(eDesc).append("\">\n");
-    sb.append("<meta name=\"twitter:image\" content=\"").append(ogImageUrl).append("\">\n");
 
     // JSON-LD structured data
     sb.append("<script type=\"application/ld+json\">\n");
@@ -9292,10 +9366,8 @@ public final class HtmlRenderer {
     String eTitle = escapeHtml(title);
     String eDesc = escapeHtml(description);
     String eCanonical = escapeHtml(canonicalUrl);
-    String eSiteUrl = escapeHtml(siteUrl);
     String eWaveId = escapeHtml(waveId);
     String eAuthor = escapeHtml(author);
-    String ogImageUrl = eSiteUrl + "/static/og-image.png";
 
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -9318,7 +9390,6 @@ public final class HtmlRenderer {
     sb.append("<meta property=\"og:type\" content=\"article\">\n");
     sb.append("<meta property=\"og:url\" content=\"").append(eCanonical).append("\">\n");
     sb.append("<meta property=\"og:site_name\" content=\"SupaWave\">\n");
-    sb.append("<meta property=\"og:image\" content=\"").append(ogImageUrl).append("\">\n");
     if (datePublished != null) {
       sb.append("<meta property=\"article:published_time\" content=\"")
           .append(escapeHtml(datePublished)).append("\">\n");
@@ -9332,7 +9403,6 @@ public final class HtmlRenderer {
     sb.append("<meta name=\"twitter:card\" content=\"summary\">\n");
     sb.append("<meta name=\"twitter:title\" content=\"").append(eTitle).append("\">\n");
     sb.append("<meta name=\"twitter:description\" content=\"").append(eDesc).append("\">\n");
-    sb.append("<meta name=\"twitter:image\" content=\"").append(ogImageUrl).append("\">\n");
 
     // JSON-LD structured data
     sb.append("<script type=\"application/ld+json\">\n");

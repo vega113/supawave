@@ -42,6 +42,7 @@ import org.json.JSONObject;
 import org.waveprotocol.box.common.J2clBootstrapContract;
 import org.waveprotocol.box.common.SessionConstants;
 import org.waveprotocol.box.server.CoreSettingsNames;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 import org.waveprotocol.box.server.account.AccountData;
 import org.waveprotocol.box.server.account.HumanAccountData;
 import org.waveprotocol.box.server.authentication.SessionManager;
@@ -175,7 +176,8 @@ public class WaveClientServlet extends HttpServlet {
       response.setContentType("text/html");
       response.setCharacterEncoding("UTF-8");
       response.setStatus(HttpServletResponse.SC_OK);
-      response.getWriter().write(HtmlRenderer.renderLandingPage(domain, analyticsAccount));
+      response.getWriter().write(HtmlRenderer.renderLandingPage(
+          domain, analyticsAccount, PublicBaseUrlResolver.resolve(config)));
       return;
     }
 

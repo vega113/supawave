@@ -276,6 +276,13 @@ public class PublicWaveServletTest extends TestCase {
     assertTrue("Expected robots meta", html.contains("robots"));
     assertTrue("Expected twitter:card meta", html.contains("twitter:card"));
     assertTrue("Expected og:type meta", html.contains("og:type"));
+    assertTrue("Expected canonical host",
+        html.contains("https://wave.example.com/wave/"));
+    assertFalse("Missing og-image asset must not be referenced",
+        html.contains("og-image.png"));
+    assertFalse("twitter:image must not point at a missing asset",
+        html.contains("twitter:image"));
+    assertFalse(html.contains("0.0.0.0"));
   }
 
   public void testPublicWaveBlocksJavascriptLinkAnnotations() throws Exception {

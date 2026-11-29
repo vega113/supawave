@@ -30,6 +30,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.TimeZone;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 import org.waveprotocol.box.common.Snippets;
 import org.waveprotocol.box.server.CoreSettingsNames;
 import org.waveprotocol.box.server.frontend.CommittedWaveletSnapshot;
@@ -73,7 +74,7 @@ public final class PublicWaveServlet extends HttpServlet {
       @Named(CoreSettingsNames.WAVE_SERVER_DOMAIN) String waveDomain,
       WaveletProvider waveletProvider,
       AnalyticsRecorder analyticsRecorder) {
-    this.siteUrl = RobotsServlet.resolveSiteUrl(config);
+    this.siteUrl = PublicBaseUrlResolver.resolve(config);
     this.waveDomain = waveDomain;
     this.waveletProvider = waveletProvider;
     this.sharedDomainParticipant =

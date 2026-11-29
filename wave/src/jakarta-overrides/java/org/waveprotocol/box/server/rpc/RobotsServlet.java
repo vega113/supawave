@@ -25,11 +25,12 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 
 /**
  * Serves {@code /robots.txt} for web crawlers. Allows crawling of public wave
  * pages ({@code /wave/}) and static assets while disallowing authenticated
- * endpoints (auth, admin, API, etc.) and the sitemap location.
+ * endpoints (auth, admin, API, etc.).
  */
 @Singleton
 public final class RobotsServlet extends HttpServlet {
@@ -75,23 +76,6 @@ public final class RobotsServlet extends HttpServlet {
   }
 
   static String resolveSiteUrl(Config config) {
-    // Prefer an explicit public URL if configured.
-    if (config.hasPath("core.public_url")) {
-      String url = config.getString("core.public_url").trim();
-      if (!url.isEmpty()) {
-        // Strip trailing slash for consistency.
-        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-      }
-    }
-    // Fall back to the first HTTP frontend address.
-    try {
-      String addr = config.getStringList("core.http_frontend_addresses").get(0);
-      boolean ssl = false;
-      try { ssl = config.getBoolean("security.enable_ssl"); } catch (Exception ignored) {}
-      String scheme = ssl ? "https" : "http";
-      return scheme + "://" + addr;
-    } catch (Exception e) {
-      return "https://supawave.ai";
-    }
+    return PublicBaseUrlResolver.resolve(config);
   }
 }

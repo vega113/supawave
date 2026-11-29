@@ -1,0 +1,18 @@
+{
+  "releaseId": "2026-11-29-seo-public-url",
+  "version": "unreleased",
+  "date": "2026-11-29",
+  "title": "Search engines now get the real https://supawave.ai URLs",
+  "summary": "robots.txt, sitemap.xml, and public-wave canonical/Open Graph URLs no longer advertise http://0.0.0.0:9898. The sitemap also lists /public, /changelog, and /api-docs, and the landing and legal pages now include canonical links and basic Open Graph tags.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "robots.txt, sitemap.xml, and public-wave canonical/OG URLs now use the configured public origin (https://supawave.ai in production) instead of the Jetty bind address http://0.0.0.0:9898",
+        "The sitemap now includes /public, /changelog, and /api-docs alongside the existing legal pages and public waves",
+        "The landing, terms, privacy, and contact pages now have canonical links, basic Open Graph tags, and meta descriptions",
+        "Public wave pages no longer point og:image at the missing /static/og-image.png asset"
+      ]
+    }
+  ]
+}

@@ -20,10 +20,12 @@ package org.waveprotocol.box.server.rpc;
 
 import com.google.inject.Inject;
 import com.google.inject.name.Named;
+import com.typesafe.config.Config;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.waveprotocol.box.server.CoreSettingsNames;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 import org.waveprotocol.box.server.account.AccountData;
 import org.waveprotocol.box.server.account.HumanAccountData;
 import org.waveprotocol.box.server.authentication.SessionManager;
@@ -85,18 +87,21 @@ public final class ContactServlet extends HttpServlet {
   private final ContactMessageStore contactMessageStore;
   private final MailProvider mailProvider;
   private final String domain;
+  private final String siteUrl;
 
   @Inject
   public ContactServlet(SessionManager sessionManager,
                          AccountStore accountStore,
                          ContactMessageStore contactMessageStore,
                          MailProvider mailProvider,
-                         @Named(CoreSettingsNames.WAVE_SERVER_DOMAIN) String domain) {
+                         @Named(CoreSettingsNames.WAVE_SERVER_DOMAIN) String domain,
+                         Config config) {
     this.sessionManager = sessionManager;
     this.accountStore = accountStore;
     this.contactMessageStore = contactMessageStore;
     this.mailProvider = mailProvider;
     this.domain = domain;
+    this.siteUrl = PublicBaseUrlResolver.resolve(config);
   }
 
   @Override
@@ -128,7 +133,7 @@ public final class ContactServlet extends HttpServlet {
 
     resp.setContentType("text/html;charset=utf-8");
     resp.setCharacterEncoding("UTF-8");
-    resp.getWriter().write(HtmlRenderer.renderContactPage(email, name, domain));
+    resp.getWriter().write(HtmlRenderer.renderContactPage(email, name, domain, siteUrl));
   }
 
   @Override

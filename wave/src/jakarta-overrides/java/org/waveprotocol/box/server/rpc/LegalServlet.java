@@ -18,11 +18,14 @@
  */
 package org.waveprotocol.box.server.rpc;
 
+import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.typesafe.config.Config;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 
 /**
  * Jakarta servlet serving server-rendered legal/informational pages:
@@ -31,16 +34,23 @@ import java.io.IOException;
  */
 @Singleton
 public final class LegalServlet extends HttpServlet {
+  private final String siteUrl;
+
+  @Inject
+  public LegalServlet(Config config) {
+    this.siteUrl = PublicBaseUrlResolver.resolve(config);
+  }
+
   @Override
   protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
     String path = req.getServletPath();
     String html;
     switch (path) {
       case "/terms":
-        html = HtmlRenderer.renderTermsPage();
+        html = HtmlRenderer.renderTermsPage(siteUrl);
         break;
       case "/privacy":
-        html = HtmlRenderer.renderPrivacyPage();
+        html = HtmlRenderer.renderPrivacyPage(siteUrl);
         break;
       default:
         resp.sendError(HttpServletResponse.SC_NOT_FOUND);

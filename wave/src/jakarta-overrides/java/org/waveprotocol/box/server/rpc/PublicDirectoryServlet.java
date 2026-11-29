@@ -34,6 +34,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 import org.waveprotocol.box.server.CoreSettingsNames;
 import org.waveprotocol.box.server.robots.OperationContextImpl;
 import org.waveprotocol.box.server.robots.OperationServiceRegistry;
@@ -75,7 +76,7 @@ public final class PublicDirectoryServlet extends HttpServlet {
       @Named("DataApiRegistry") OperationServiceRegistry operationRegistry,
       ConversationUtil conversationUtil) {
     this.waveDomain = waveDomain;
-    this.siteUrl = RobotsServlet.resolveSiteUrl(config);
+    this.siteUrl = PublicBaseUrlResolver.resolve(config);
     this.waveletProvider = waveletProvider;
     this.converterManager = converterManager;
     this.operationRegistry = operationRegistry;

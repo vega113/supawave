@@ -31,6 +31,7 @@ import java.text.SimpleDateFormat;
 import java.util.Collection;
 import java.util.Date;
 import java.util.TimeZone;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 import org.waveprotocol.box.server.CoreSettingsNames;
 import org.waveprotocol.box.server.waveserver.PerUserWaveViewProvider;
 import org.waveprotocol.box.server.waveserver.WaveletProvider;
@@ -74,7 +75,7 @@ public final class SitemapServlet extends HttpServlet {
       @Named(CoreSettingsNames.WAVE_SERVER_DOMAIN) String waveDomain,
       PerUserWaveViewProvider waveViewProvider,
       WaveletProvider waveletProvider) {
-    this.siteUrl = RobotsServlet.resolveSiteUrl(config);
+    this.siteUrl = PublicBaseUrlResolver.resolve(config);
     this.waveDomain = waveDomain;
     this.waveViewProvider = waveViewProvider;
     this.waveletProvider = waveletProvider;
@@ -108,8 +109,11 @@ public final class SitemapServlet extends HttpServlet {
     sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     sb.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
 
-    // Add static pages
+    // Add static public pages
     appendUrl(sb, siteUrl + "/", null, "daily", "1.0");
+    appendUrl(sb, siteUrl + "/public", null, "daily", "0.8");
+    appendUrl(sb, siteUrl + "/changelog", null, "weekly", "0.5");
+    appendUrl(sb, siteUrl + "/api-docs", null, "monthly", "0.4");
     appendUrl(sb, siteUrl + "/terms", null, "monthly", "0.3");
     appendUrl(sb, siteUrl + "/privacy", null, "monthly", "0.3");
     appendUrl(sb, siteUrl + "/contact", null, "monthly", "0.3");

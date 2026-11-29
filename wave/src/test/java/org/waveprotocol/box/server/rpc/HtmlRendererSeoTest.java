@@ -18,10 +18,13 @@
  */
 package org.waveprotocol.box.server.rpc;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.typesafe.config.ConfigFactory;
 import org.junit.Test;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 
 public final class HtmlRendererSeoTest {
 
@@ -81,5 +84,16 @@ public final class HtmlRendererSeoTest {
     assertFalse(html.contains("og-image.png"));
     assertFalse(html.contains("twitter:image"));
     assertFalse(html.contains("0.0.0.0"));
+  }
+
+  @Test
+  public void legalCanonicalDoesNotJoinQueryFromPublicUrl() {
+    String site = PublicBaseUrlResolver.resolve(ConfigFactory.parseString(
+        "core.public_url = \"https://supawave.ai?source=mail#frag\"\n"));
+    assertEquals(SITE, site);
+    String html = HtmlRenderer.renderTermsPage(site);
+    assertTrue(html.contains("<link rel=\"canonical\" href=\"https://supawave.ai/terms\">"));
+    assertFalse(html.contains("source=mail"));
+    assertFalse(html.contains("https://supawave.ai?source=mail/terms"));
   }
 }

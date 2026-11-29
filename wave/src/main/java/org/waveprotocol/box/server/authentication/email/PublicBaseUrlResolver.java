@@ -1,7 +1,10 @@
 package org.waveprotocol.box.server.authentication.email;
 
+import com.google.common.net.InetAddresses;
 import com.typesafe.config.Config;
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Locale;
 
 public final class PublicBaseUrlResolver {
@@ -14,7 +17,7 @@ public final class PublicBaseUrlResolver {
   public static String resolve(Config config) {
     String configuredUrl = readNonBlank(config, "core.public_url");
     if (isUsableAbsoluteUrl(configuredUrl)) {
-      return stripTrailingSlash(configuredUrl);
+      return stripQueryFragmentAndTrailingSlash(configuredUrl);
     }
 
     String configuredAddress = readFrontendAddress(config);
@@ -90,10 +93,18 @@ public final class PublicBaseUrlResolver {
     if (normalized.startsWith("[") && normalized.endsWith("]") && normalized.length() > 2) {
       normalized = normalized.substring(1, normalized.length() - 1);
     }
-    return "0.0.0.0".equals(normalized)
-        || "::".equals(normalized)
-        || "0:0:0:0:0:0:0:0".equals(normalized)
-        || "*".equals(normalized);
+    if ("*".equals(normalized)) {
+      return true;
+    }
+    if (!InetAddresses.isInetAddress(normalized)) {
+      return false;
+    }
+    try {
+      InetAddress address = InetAddresses.forString(normalized);
+      return address.isAnyLocalAddress();
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
   }
 
   static String hostFromHostPort(String value) {
@@ -109,6 +120,24 @@ public final class PublicBaseUrlResolver {
       return s.substring(0, s.indexOf(':'));
     }
     return s;
+  }
+
+  static String stripQueryFragmentAndTrailingSlash(String value) {
+    URI uri = URI.create(value);
+    try {
+      URI cleaned = new URI(
+          uri.getScheme(),
+          uri.getUserInfo(),
+          uri.getHost(),
+          uri.getPort(),
+          uri.getPath(),
+          null,
+          null);
+      return stripTrailingSlash(cleaned.toString());
+    } catch (URISyntaxException e) {
+      String withoutFragment = value.split("#", 2)[0];
+      return stripTrailingSlash(withoutFragment.split("\\?", 2)[0]);
+    }
   }
 
   private static String stripTrailingSlash(String value) {

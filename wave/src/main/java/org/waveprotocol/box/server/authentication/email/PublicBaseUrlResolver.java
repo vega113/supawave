@@ -4,7 +4,6 @@ import com.google.common.net.InetAddresses;
 import com.typesafe.config.Config;
 import java.net.InetAddress;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.Locale;
 
 public final class PublicBaseUrlResolver {
@@ -123,21 +122,16 @@ public final class PublicBaseUrlResolver {
   }
 
   static String stripQueryFragmentAndTrailingSlash(String value) {
-    URI uri = URI.create(value);
-    try {
-      URI cleaned = new URI(
-          uri.getScheme(),
-          uri.getUserInfo(),
-          uri.getHost(),
-          uri.getPort(),
-          uri.getPath(),
-          null,
-          null);
-      return stripTrailingSlash(cleaned.toString());
-    } catch (URISyntaxException e) {
-      String withoutFragment = value.split("#", 2)[0];
-      return stripTrailingSlash(withoutFragment.split("\\?", 2)[0]);
+    String cleaned = value;
+    int fragment = cleaned.indexOf('#');
+    if (fragment >= 0) {
+      cleaned = cleaned.substring(0, fragment);
     }
+    int query = cleaned.indexOf('?');
+    if (query >= 0) {
+      cleaned = cleaned.substring(0, query);
+    }
+    return stripTrailingSlash(cleaned);
   }
 
   private static String stripTrailingSlash(String value) {

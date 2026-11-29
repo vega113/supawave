@@ -16,10 +16,12 @@
 # under the License.
 
 x-wave-env: &wave-env
-  RESEND_API_KEY: ${RESEND_API_KEY:-}
-  WAVE_EMAIL_FROM: ${WAVE_EMAIL_FROM:-noreply@supawave.ai}
-  WAVE_MAIL_PROVIDER: ${WAVE_MAIL_PROVIDER:-logging}
-  WAVE_SERVER_VERSION: ${WAVE_SERVER_VERSION:-dev}
+  - RESEND_API_KEY=${RESEND_API_KEY:-}
+  - WAVE_EMAIL_FROM=${WAVE_EMAIL_FROM:-noreply@supawave.ai}
+  - WAVE_MAIL_PROVIDER=${WAVE_MAIL_PROVIDER:-logging}
+  - WAVE_SERVER_VERSION=${WAVE_SERVER_VERSION:-dev}
+  # Pass-through only: omit when unset so ${?WAVE_PUBLIC_URL} cannot wipe the https default.
+  - WAVE_PUBLIC_URL
 
 services:
   mongo:

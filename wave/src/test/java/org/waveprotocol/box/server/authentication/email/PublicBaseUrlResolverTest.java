@@ -143,6 +143,16 @@ public final class PublicBaseUrlResolverTest {
   }
 
   @Test
+  public void stripsQueryAndFragmentWithoutDecodingEscapedPathSeparators() {
+    Config config = ConfigFactory.parseString(
+        "core.public_url = \"https://example.test/team%2Farchive?source=mail#frag\"\n"
+            + "core.http_frontend_addresses = [\"0.0.0.0:9898\"]\n"
+            + "security.enable_ssl = false\n");
+    assertEquals(
+        "https://example.test/team%2Farchive", PublicBaseUrlResolver.resolve(config));
+  }
+
+  @Test
   public void deployTemplateKeepsHttpsDefaultWhenEnvOverrideUnset() throws Exception {
     ConfigResolveOptions noEnv = ConfigResolveOptions.defaults().setUseSystemEnvironment(false);
     for (String relative : new String[] {
@@ -157,6 +167,13 @@ public final class PublicBaseUrlResolverTest {
       Config config = ConfigFactory.parseString(rendered).resolve(noEnv);
       assertEquals(relative, "https://supawave.ai", config.getString("core.public_url"));
     }
+    String compose = new String(
+        Files.readAllBytes(repoFile("deploy/caddy/compose.yml")), StandardCharsets.UTF_8);
+    assertTrue(
+        "compose must pass WAVE_PUBLIC_URL through only when set, with no empty default",
+        compose.contains("- WAVE_PUBLIC_URL")
+            && !compose.contains("WAVE_PUBLIC_URL:-")
+            && !compose.contains("WAVE_PUBLIC_URL: ${WAVE_PUBLIC_URL:-}"));
   }
 
   @Test

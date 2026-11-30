@@ -1,0 +1,16 @@
+{
+  "releaseId": "2026-11-30-threadfold-sister-link",
+  "version": "unreleased",
+  "date": "2026-11-30",
+  "title": "Sister project link to Threadfold on the landing page",
+  "summary": "The landing page and README now point to Threadfold, a hosted, AI-first take on Wave from the same author, as a sister project.",
+  "sections": [
+    {
+      "type": "feature",
+      "items": [
+        "The landing page hero and footer now include a sister-project link to Threadfold",
+        "The README notes Threadfold as a sister project from the same author"
+      ]
+    }
+  ]
+}

@@ -12,6 +12,8 @@ This project lets developers and enterprise users run wave servers and
 host waves on their own hardware. And then share those waves with other
 wave servers.
 
+Sister project: [Threadfold](https://threadfold.ai/?utm_source=supawave&utm_medium=github&utm_campaign=sister_project), a hosted, AI-first take on Wave from the same author.
+
 ## Cryptographic Software Notice
 
 This distribution includes cryptographic software.  The country in

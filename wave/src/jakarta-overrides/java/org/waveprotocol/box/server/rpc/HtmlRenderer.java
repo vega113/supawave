@@ -2429,6 +2429,15 @@ public final class HtmlRenderer {
     sb.append("  background: rgba(255,255,255,0.25);\n");
     sb.append("  border-color: rgba(255,255,255,0.6);\n");
     sb.append("}\n");
+    sb.append(".hero-sister {\n");
+    sb.append("  margin: 24px auto 0; font-size: 14px; font-weight: 400;\n");
+    sb.append("  opacity: 0.85; line-height: 1.5; max-width: 540px;\n");
+    sb.append("}\n");
+    sb.append(".hero-sister a {\n");
+    sb.append("  color: #fff; text-decoration: underline; text-underline-offset: 2px;\n");
+    sb.append("  font-weight: 600;\n");
+    sb.append("}\n");
+    sb.append(".hero-sister a:hover { opacity: 1; }\n");
 
     // Hero wave decoration
     sb.append(".hero-wave {\n");
@@ -2478,6 +2487,7 @@ public final class HtmlRenderer {
     sb.append("  border-top: 1px solid #eee;\n");
     sb.append("}\n");
     sb.append(".landing-footer a { color: ").append(WAVE_PRIMARY).append("; }\n");
+    sb.append(".landing-footer-sister { margin-top: 8px; }\n");
 
     // Responsive
     sb.append("@media (max-width: 640px) {\n");
@@ -2524,6 +2534,9 @@ public final class HtmlRenderer {
     sb.append("      <a href=\"/api-docs\" class=\"hero-btn hero-btn-secondary\">API Docs</a>\n");
     sb.append("      <a href=\"/public\" class=\"hero-btn hero-btn-secondary\">Explore Public Waves</a>\n");
     sb.append("    </div>\n");
+    sb.append("    <p class=\"hero-sister\">Want a hosted, AI-first take on Wave? Try ");
+    sb.append("<a href=\"https://threadfold.ai/?utm_source=supawave&amp;utm_medium=referral&amp;utm_campaign=sister_project\">Threadfold</a>");
+    sb.append(", from the same author &#8594;</p>\n");
     sb.append("  </div>\n");
     // Hero bottom wave divider
     sb.append("  <div class=\"hero-wave\">\n");
@@ -2588,6 +2601,8 @@ public final class HtmlRenderer {
     sb.append("  </div>\n");
     sb.append("  Powered by <a href=\"https://supawave.ai\">SupaWave</a>\n");
     sb.append("  &middot; @").append(escapeHtml(domain)).append("\n");
+    sb.append("  <div class=\"landing-footer-sister\">Sister project: ");
+    sb.append("<a href=\"https://threadfold.ai/?utm_source=supawave&amp;utm_medium=referral&amp;utm_campaign=sister_project\">Threadfold</a></div>\n");
     sb.append("</footer>\n");
 
     sb.append("</body>\n</html>\n");

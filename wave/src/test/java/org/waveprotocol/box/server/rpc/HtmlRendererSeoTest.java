@@ -87,6 +87,37 @@ public final class HtmlRendererSeoTest {
   }
 
   @Test
+  public void landingPageIncludesSisterProjectLinksWithoutNofollow() {
+    String html = HtmlRenderer.renderLandingPage("supawave.ai", "", SITE);
+    String referral =
+        "https://threadfold.ai/?utm_source=supawave&amp;utm_medium=referral&amp;utm_campaign=sister_project";
+    String heroLink = "<a href=\"" + referral + "\">Threadfold</a>";
+    String footerLink = heroLink;
+    assertTrue(html.contains(
+        "Want a hosted, AI-first take on Wave? Try " + heroLink + ", from the same author"));
+    assertTrue(html.contains("Sister project: " + footerLink));
+    assertTrue(html.contains("class=\"hero-sister\""));
+    assertTrue(html.contains("class=\"landing-footer-sister\""));
+    int first = html.indexOf("threadfold.ai");
+    int second = html.indexOf("threadfold.ai", first + 1);
+    int third = html.indexOf("threadfold.ai", second + 1);
+    assertTrue(first >= 0);
+    assertTrue(second >= 0);
+    assertEquals(-1, third);
+    int heroAnchor = html.indexOf(heroLink);
+    while (heroAnchor >= 0) {
+      int start = html.lastIndexOf("<a ", heroAnchor);
+      int end = html.indexOf("</a>", heroAnchor) + 4;
+      String anchor = html.substring(start, end);
+      assertFalse(anchor.contains("nofollow"));
+      heroAnchor = html.indexOf(heroLink, heroAnchor + 1);
+    }
+    assertFalse(HtmlRenderer.renderTermsPage(SITE).toLowerCase().contains("threadfold"));
+    assertFalse(HtmlRenderer.renderPrivacyPage(SITE).toLowerCase().contains("threadfold"));
+    assertFalse(HtmlRenderer.renderContactPage(SITE).toLowerCase().contains("threadfold"));
+  }
+
+  @Test
   public void legalCanonicalDoesNotJoinQueryFromPublicUrl() {
     String site = PublicBaseUrlResolver.resolve(ConfigFactory.parseString(
         "core.public_url = \"https://supawave.ai?source=mail#frag\"\n"));

@@ -27,6 +27,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.google.common.util.concurrent.ListenableFuture;
+import com.google.common.util.concurrent.MoreExecutors;
 import com.google.protobuf.InvalidProtocolBufferException;
 
 import org.waveprotocol.box.common.DeltaSequence;
@@ -112,9 +113,9 @@ abstract class WaveletContainerImpl implements WaveletContainer {
    * WaveletData is not set until a delta has been applied.
    *
    * @param notifiee the subscriber to notify of wavelet updates and commits.
-   * @param waveletState the wavelet's delta history and current state.
+   * @param waveletStateFuture the pending load of the wavelet history and current state.
    * @param waveDomain the wave server domain.
-   * @param storageContinuationExecutor the executor used to perform post wavelet loading logic.
+   * @param storageContinuationExecutor the executor for flush and commit notifications.
    */
   public WaveletContainerImpl(WaveletName waveletName, WaveletNotificationSubscriber notifiee,
       final ListenableFuture<? extends WaveletState> waveletStateFuture, String waveDomain,
@@ -131,6 +132,8 @@ abstract class WaveletContainerImpl implements WaveletContainer {
     this.readLock = readWriteLock.readLock();
     this.writeLock = readWriteLock.writeLock();
 
+    // A commit notification can synchronously read a snapshot and wait on loadLatch.
+    // Publish the completed load inline so it cannot queue behind that notification.
     waveletStateFuture.addListener(
         new Runnable() {
           @Override
@@ -139,7 +142,7 @@ abstract class WaveletContainerImpl implements WaveletContainer {
             if (LOG.isFineLoggable()) {
               LOG.fine("Finishing initial wavelet load for " + getWaveletName()
                   + " after ageMs=" + (loadListenerStartedAtMs - loadCreatedAtMs)
-                  + " on " + RequestScopeExecutor.describeExecutor(storageContinuationExecutor));
+                  + " on " + Thread.currentThread().getName());
             }
             acquireWriteLock();
             try {
@@ -174,7 +177,7 @@ abstract class WaveletContainerImpl implements WaveletContainer {
             loadLatch.countDown();
           }
         },
-        storageContinuationExecutor);
+        MoreExecutors.directExecutor());
   }
 
   protected void acquireReadLock() {

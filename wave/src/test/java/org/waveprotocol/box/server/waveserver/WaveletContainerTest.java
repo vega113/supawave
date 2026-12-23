@@ -19,6 +19,7 @@
 
 package org.waveprotocol.box.server.waveserver;
 
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,7 @@ import com.google.protobuf.ByteString;
 
 import junit.framework.TestCase;
 
+import org.mockito.InOrder;
 import org.waveprotocol.box.common.Receiver;
 import org.waveprotocol.box.server.common.CoreWaveletOperationSerializer;
 import org.waveprotocol.box.server.frontend.CommittedWaveletSnapshot;
@@ -75,12 +77,15 @@ import org.waveprotocol.wave.model.wave.data.ReadableWaveletData;
 import org.waveprotocol.wave.util.escapers.jvm.JavaUrlCodec;
 import org.waveprotocol.wave.model.operation.wave.TransformedWaveletDelta;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Tests for local and remote wavelet containers.
@@ -332,6 +337,60 @@ public class WaveletContainerTest extends TestCase {
 
     assertTrue(container.isLoaded());
     assertTrue(container.describeLoadState().contains("state=OK"));
+  }
+
+  public void testLoadReleasesWaiterWhileCommitExecutorIsBusy() throws Exception {
+    WaveletNotificationSubscriber notifiee = mock(WaveletNotificationSubscriber.class);
+    SettableFuture<WaveletState> pending = SettableFuture.create();
+    ArrayDeque<Runnable> commits = new ArrayDeque<>();
+    TestWaveletContainer container =
+        new TestWaveletContainer(localWaveletName, notifiee, pending, commits::add);
+    WaveletState state = mock(WaveletState.class);
+    when(state.getWaveletName()).thenReturn(localWaveletName);
+    when(state.persist(localVersion0)).thenReturn(Futures.immediateFuture(null));
+
+    assertLoadReleasesWaiter(container, () -> pending.set(state));
+    assertTrue(container.isLoaded());
+    assertTrue(commits.isEmpty());
+
+    ImmutableSet<String> domains = ImmutableSet.of(localDomain);
+    container.triggerPersist(localVersion0, domains);
+    verify(state, never()).flush(localVersion0);
+    verify(notifiee, never()).waveletCommitted(localWaveletName, localVersion0, domains);
+    assertEquals(1, commits.size());
+    commits.remove().run();
+    InOrder order = inOrder(state, notifiee);
+    order.verify(state).flush(localVersion0);
+    order.verify(notifiee).waveletCommitted(localWaveletName, localVersion0, domains);
+  }
+
+  public void testFailedLoadReleasesWaiterWhileCommitExecutorIsBusy() throws Exception {
+    SettableFuture<WaveletState> pending = SettableFuture.create();
+    ArrayDeque<Runnable> commits = new ArrayDeque<>();
+    TestWaveletContainer container = new TestWaveletContainer(localWaveletName,
+        mock(WaveletNotificationSubscriber.class), pending, commits::add);
+
+    assertLoadReleasesWaiter(container,
+        () -> pending.setException(new PersistenceException("load failed")));
+    assertFalse(container.isLoaded());
+    assertTrue(container.describeLoadState().contains("state=CORRUPTED"));
+    assertTrue(commits.isEmpty());
+  }
+
+  private void assertLoadReleasesWaiter(TestWaveletContainer container, Runnable complete)
+      throws Exception {
+    // A commit callback may be waiting here, so the continuation queue cannot drain.
+    FutureTask<Void> waiter = new FutureTask<>(() -> {
+      container.awaitLoad();
+      return null;
+    });
+    new Thread(waiter, "wavelet-load-waiter").start();
+    try {
+      complete.run();
+      waiter.get(2, TimeUnit.SECONDS);
+    } finally {
+      waiter.cancel(true);
+    }
   }
 
   public void testWaveletContainerDefaultsAreConservative() {
@@ -621,8 +680,12 @@ public class WaveletContainerTest extends TestCase {
 
     TestWaveletContainer(WaveletName waveletName, WaveletNotificationSubscriber notifiee,
         SettableFuture<WaveletState> waveletStateFuture) {
-      super(waveletName, notifiee, waveletStateFuture, localDomain,
-          STORAGE_CONTINUATION_EXECUTOR);
+      this(waveletName, notifiee, waveletStateFuture, STORAGE_CONTINUATION_EXECUTOR);
+    }
+
+    TestWaveletContainer(WaveletName waveletName, WaveletNotificationSubscriber notifiee,
+        SettableFuture<WaveletState> waveletStateFuture, Executor continuationExecutor) {
+      super(waveletName, notifiee, waveletStateFuture, localDomain, continuationExecutor);
     }
 
     void triggerPersist(HashedVersion version, ImmutableSet<String> domainsToNotify) {

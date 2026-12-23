@@ -1,0 +1,16 @@
+{
+  "releaseId": "2026-12-23-wave-load",
+  "version": "unreleased",
+  "date": "2026-12-23",
+  "title": "More reliable wave loading",
+  "summary": "Fixed a server hang that could prevent SupaWave from opening when updates arrived while waves were loading.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "Waves can finish loading even when an update notification is waiting for their contents.",
+        "Server health checks now time out after four seconds so stalled checks do not accumulate."
+      ]
+    }
+  ]
+}

@@ -20,7 +20,7 @@ for service in wave-blue wave-green; do
 done
 
 for dockerfile in "${runtime_dockerfiles[@]}"; do
-  if ! rg -q 'apt-get install .*curl' "$dockerfile"; then
+  if ! grep -Eq 'apt-get install .*curl' "$dockerfile"; then
     echo "[guard] ERROR: $compose_file uses curl healthcheck, but $dockerfile does not install curl." >&2
     exit 1
   fi

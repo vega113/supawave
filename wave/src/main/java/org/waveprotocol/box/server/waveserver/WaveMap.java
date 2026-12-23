@@ -72,6 +72,7 @@ public class WaveMap {
 
   private final LoadingCache<WaveId, Wave> waves;
   private final WaveletStore<?> store;
+  private final CertificateManager certificateManager;
 
   @Inject
   public WaveMap(final DeltaAndSnapshotStore waveletStore,
@@ -80,9 +81,11 @@ public class WaveMap {
       final RemoteWaveletContainer.Factory remoteFactory,
       @Named(CoreSettingsNames.WAVE_SERVER_DOMAIN) final String waveDomain,
       Config config,
-      @LookupExecutor final Executor lookupExecutor) {
+      @LookupExecutor final Executor lookupExecutor,
+      CertificateManager certificateManager) {
 
     this.store = waveletStore;
+    this.certificateManager = certificateManager;
     waves = CacheBuilder.newBuilder()
             .maximumSize(config.getInt("core.wave_cache_size"))
             .expireAfterAccess(config.getDuration("core.wave_cache_expire", TimeUnit.MINUTES), TimeUnit.MINUTES)
@@ -133,7 +136,7 @@ public class WaveMap {
     if (wave == null) {
       return null;
     }
-    return wave.getCachedWavelet(waveletName.waveletId);
+    return wave.getCachedWavelet(waveletName.waveletId, isLocal(waveletName.waveletId));
   }
 
   public ObservableWaveletData copyCachedWaveletDataIfLoaded(WaveletName waveletName)
@@ -204,26 +207,16 @@ public class WaveMap {
     }
   }
 
-  /**
-   * Tries to fetch the wavelet as remote, if not found - fetches as local
-   * wavelet.
-   *
-   * @param waveletName the wavelet name
-   * @return the local or remote wavelet.
-   * @throws WaveletStateException if something goes wrong
-   */
-  public WaveletContainer getWavelet(WaveletName waveletName) throws WaveletStateException {
-    WaveletContainer waveletContainer = null;
-    try {
-      waveletContainer = getRemoteWavelet(waveletName);
-    } catch (WaveletStateException | NullPointerException e) {
-      // Ignored.
-    }
+  // A wave can contain wavelets hosted by different domains. Opening the same
+  // persisted wavelet through both factories creates two independent versions.
+  private boolean isLocal(WaveletId waveletId) {
+    return certificateManager.getLocalDomains().contains(waveletId.getDomain());
+  }
 
-    if (waveletContainer == null) {
-      waveletContainer = getLocalWavelet(waveletName);
-    }
-    return waveletContainer;
+  /** Returns the authoritative container for this wavelet, or null if absent. */
+  public WaveletContainer getWavelet(WaveletName waveletName) throws WaveletStateException {
+    return isLocal(waveletName.waveletId)
+        ? getLocalWavelet(waveletName) : getRemoteWavelet(waveletName);
   }
 
   public LocalWaveletContainer getLocalWavelet(WaveletName waveletName)

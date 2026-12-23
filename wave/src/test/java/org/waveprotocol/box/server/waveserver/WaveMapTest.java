@@ -20,6 +20,8 @@
 package org.waveprotocol.box.server.waveserver;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyZeroInteractions;
 import static org.mockito.Mockito.when;
 
 import com.google.common.collect.ImmutableMap;
@@ -92,7 +94,68 @@ public class WaveMapTest extends TestCase {
     );
     waveMap =
         new WaveMap(waveletStore, notifiee, localWaveletContainerFactory,
-            remoteWaveletContainerFactory, "example.com", config, storageContinuationExecutor);
+            remoteWaveletContainerFactory, DOMAIN, config, storageContinuationExecutor,
+            WaveServerTestUtil.certificatesFor(DOMAIN, "alias.example"));
+  }
+
+  public void testPersistedLocalWaveletUsesOneContainerAcrossReads() throws Exception {
+    when(waveletStore.lookup(WAVE_ID)).thenReturn(ImmutableSet.of(WAVELET_ID));
+    when(remoteWaveletContainerFactory.create(notifiee, WAVELET_NAME, DOMAIN))
+        .thenReturn(mock(RemoteWaveletContainer.class));
+
+    LocalWaveletContainer active = waveMap.getLocalWavelet(WAVELET_NAME);
+    assertNotNull(active);
+    assertSame(active, waveMap.getWavelet(WAVELET_NAME));
+    assertSame(active, waveMap.getCachedWavelet(WAVELET_NAME));
+    verifyZeroInteractions(remoteWaveletContainerFactory);
+  }
+
+  public void testAliasWaveletUsesLocalContainer() throws Exception {
+    WaveletName alias = WaveletName.of(WAVE_ID, WaveletId.of("alias.example", "conv+root"));
+    when(waveletStore.lookup(WAVE_ID)).thenReturn(ImmutableSet.of(alias.waveletId));
+
+    WaveletContainer active = waveMap.getWavelet(alias);
+    assertNotNull(active);
+    assertSame(active, waveMap.getLocalWavelet(alias));
+    assertSame(active, waveMap.getCachedWavelet(alias));
+    verifyZeroInteractions(remoteWaveletContainerFactory);
+  }
+
+  public void testLocalWaveletOnRemoteWaveUsesLocalContainer() throws Exception {
+    WaveId remoteWave = WaveId.of("remote.example", "abc");
+    WaveletName name = WaveletName.of(remoteWave, WAVELET_ID);
+    when(waveletStore.lookup(remoteWave)).thenReturn(ImmutableSet.of(WAVELET_ID));
+
+    WaveletContainer active = waveMap.getWavelet(name);
+    assertNotNull(active);
+    assertSame(active, waveMap.getLocalWavelet(name));
+    assertSame(active, waveMap.getCachedWavelet(name));
+    verifyZeroInteractions(remoteWaveletContainerFactory);
+  }
+
+  public void testRemoteWaveletOnLocalWaveUsesRemoteContainer() throws Exception {
+    WaveletName name = WaveletName.of(WAVE_ID, WaveletId.of("remote.example", "conv+root"));
+    when(waveletStore.lookup(WAVE_ID)).thenReturn(ImmutableSet.of(name.waveletId));
+    RemoteWaveletContainer remote = mock(RemoteWaveletContainer.class);
+    when(remoteWaveletContainerFactory.create(notifiee, name, DOMAIN)).thenReturn(remote);
+
+    assertSame(remote, waveMap.getWavelet(name));
+    assertSame(remote, waveMap.getRemoteWavelet(name));
+    assertSame(remote, waveMap.getCachedWavelet(name));
+    verify(remoteWaveletContainerFactory).create(notifiee, name, DOMAIN);
+  }
+
+  public void testCacheOnlyMissDoesNotLoadOrUseWrongSide() throws Exception {
+    assertNull(waveMap.getCachedWavelet(WAVELET_NAME));
+    verifyZeroInteractions(waveletStore);
+    when(waveletStore.lookup(WAVE_ID)).thenReturn(ImmutableSet.of(WAVELET_ID));
+    waveMap.lookupWavelets(WAVE_ID);
+    assertNull(waveMap.getCachedWavelet(WAVELET_NAME));
+    assertFalse(waveMap.getWaves().get(WAVE_ID).iterator().hasNext());
+    when(remoteWaveletContainerFactory.create(notifiee, WAVELET_NAME, DOMAIN))
+        .thenReturn(mock(RemoteWaveletContainer.class));
+    waveMap.getOrCreateRemoteWavelet(WAVELET_NAME);
+    assertNull(waveMap.getCachedWavelet(WAVELET_NAME));
   }
 
   public void testWaveMapStartsEmpty() throws WaveServerException {

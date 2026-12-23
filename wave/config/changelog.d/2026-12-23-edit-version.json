@@ -1,0 +1,15 @@
+{
+  "releaseId": "2026-12-23-edit-version",
+  "version": "unreleased",
+  "date": "2026-12-23",
+  "title": "More reliable consecutive edits",
+  "summary": "Fixed a version mismatch that could cause a second edit to fail while the first edit was still being saved.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "Reading a wave during a save now uses the same version of the document as the editor."
+      ]
+    }
+  ]
+}

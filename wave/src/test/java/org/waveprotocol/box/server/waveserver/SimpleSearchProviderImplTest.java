@@ -250,7 +250,8 @@ public class SimpleSearchProviderImplTest extends TestCase {
 
     waveMap =
         new WaveMap(inMemoryWaveletStore, notifiee, localWaveletContainerFactory,
-            remoteWaveletContainerFactory, DOMAIN, config, lookupExecutor);
+            remoteWaveletContainerFactory, DOMAIN, config, lookupExecutor,
+            WaveServerTestUtil.certificatesFor(DOMAIN));
 
     searchProvider = new SimpleSearchProviderImpl(DOMAIN, digester, waveMap, waveViewProvider);
     runtimeWaveViewProvider = new MemoryPerUserWaveViewHandlerImpl(waveMap);
@@ -1253,7 +1254,8 @@ public class SimpleSearchProviderImplTest extends TestCase {
         remoteWaveletContainerFactory,
         DOMAIN,
         config,
-        lookupExecutor);
+        lookupExecutor,
+        WaveServerTestUtil.certificatesFor(DOMAIN));
   }
 
   private ParticipantId digestAuthor(SearchResult.Digest digest) {

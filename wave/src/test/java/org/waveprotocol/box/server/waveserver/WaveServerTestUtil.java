@@ -19,6 +19,10 @@
 
 package org.waveprotocol.box.server.waveserver;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.google.common.collect.ImmutableSet;
 import com.google.protobuf.InvalidProtocolBufferException;
 
 import org.waveprotocol.box.server.common.CoreWaveletOperationSerializer;
@@ -34,6 +38,12 @@ import org.waveprotocol.wave.model.operation.wave.WaveletDelta;
  * @author anorth@google.com (Alex North)
  */
 public final class WaveServerTestUtil {
+  static CertificateManager certificatesFor(String... domains) {
+    CertificateManager certificates = mock(CertificateManager.class);
+    when(certificates.getLocalDomains()).thenReturn(ImmutableSet.copyOf(domains));
+    return certificates;
+  }
+
   /**
    * Build an applied delta message from a POJO delta. The delta is not signed.
    */

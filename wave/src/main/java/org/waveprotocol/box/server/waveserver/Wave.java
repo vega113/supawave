@@ -103,12 +103,8 @@ final class Wave implements Iterable<WaveletContainer> {
     return getWavelet(waveletId, remoteWavelets);
   }
 
-  WaveletContainer getCachedWavelet(WaveletId waveletId) {
-    WaveletContainer wavelet = remoteWavelets.getIfPresent(waveletId);
-    if (wavelet != null) {
-      return wavelet;
-    }
-    return localWavelets.getIfPresent(waveletId);
+  WaveletContainer getCachedWavelet(WaveletId waveletId, boolean local) {
+    return local ? localWavelets.getIfPresent(waveletId) : remoteWavelets.getIfPresent(waveletId);
   }
 
   LocalWaveletContainer getOrCreateLocalWavelet(WaveletId waveletId) {

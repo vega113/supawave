@@ -126,7 +126,7 @@ public class WaveServerTest extends TestCase {
     );
     waveMap =
         new WaveMap(waveletStore, notifiee, localWaveletContainerFactory,
-            remoteWaveletContainerFactory, "example.com", config, lookupExecutor);
+            remoteWaveletContainerFactory, DOMAIN, config, lookupExecutor, certificateManager);
     waveServer =
         new WaveServerImpl(MoreExecutors.directExecutor(), certificateManager,
             federationRemote, waveMap, config);

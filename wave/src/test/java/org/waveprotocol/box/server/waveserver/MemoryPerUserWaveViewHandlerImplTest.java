@@ -110,6 +110,27 @@ public class MemoryPerUserWaveViewHandlerImplTest extends TestCase {
         localFactory, remoteFactory, ImmutableMap.of(WAVE_ID, wave));
   }
 
+  public void testCommitIgnoresStaleRemoteShadowButInvalidatesStaleLocalWavelet()
+      throws Exception {
+    LocalWaveletContainer active = mock(LocalWaveletContainer.class);
+    when(active.isLoaded()).thenReturn(true);
+    when(active.getLastCommittedVersion()).thenReturn(HashedVersion.unsigned(2L));
+    RemoteWaveletContainer shadow = mock(RemoteWaveletContainer.class);
+    when(shadow.isLoaded()).thenReturn(true);
+    when(shadow.getLastCommittedVersion()).thenReturn(HashedVersion.unsigned(1L));
+    WaveMap map = new WaveMap(mock(DeltaAndSnapshotStore.class), NO_OP_NOTIFIEE,
+        (subscriber, name, domain) -> active, (subscriber, name, domain) -> shadow,
+        DOMAIN, CONFIG, MoreExecutors.directExecutor(), WaveServerTestUtil.certificatesFor(DOMAIN));
+    map.getOrCreateLocalWavelet(WAVELET_NAME);
+    map.getOrCreateRemoteWavelet(WAVELET_NAME);
+    MemoryPerUserWaveViewHandlerImpl handler = new MemoryPerUserWaveViewHandlerImpl(map);
+
+    handler.waveletCommitted(WAVELET_NAME, HashedVersion.unsigned(2L));
+    assertSame(active, map.getCachedWavelet(WAVELET_NAME));
+    handler.waveletCommitted(WAVELET_NAME, HashedVersion.unsigned(3L));
+    assertNull(map.getCachedWavelet(WAVELET_NAME));
+  }
+
   public void testRetrievePerUserWaveViewReloadsColdWaveMap() {
     MemoryPerUserWaveViewHandlerImpl handler = new MemoryPerUserWaveViewHandlerImpl(waveMap);
 
@@ -281,7 +302,7 @@ public class MemoryPerUserWaveViewHandlerImplTest extends TestCase {
         LocalWaveletContainer.Factory localFactory, RemoteWaveletContainer.Factory remoteFactory,
         ImmutableMap<WaveId, Wave> loadedWaves) {
       super(store, NO_OP_NOTIFIEE, localFactory, remoteFactory, DOMAIN, CONFIG,
-          MoreExecutors.directExecutor());
+          MoreExecutors.directExecutor(), WaveServerTestUtil.certificatesFor(DOMAIN));
       this.loadedWaves = loadedWaves;
     }
 
@@ -323,7 +344,8 @@ public class MemoryPerUserWaveViewHandlerImplTest extends TestCase {
       if (wave == null) {
         return null;
       }
-      return wave.getCachedWavelet(waveletName.waveletId);
+      return wave.getCachedWavelet(waveletName.waveletId,
+          DOMAIN.equals(waveletName.waveletId.getDomain()));
     }
 
     @Override

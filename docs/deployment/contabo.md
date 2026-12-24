@@ -21,6 +21,8 @@ to install it. The server then:
 3. returns to the previous image if the new one is not healthy within four minutes.
    Database changes are not undone.
 
+If the image download fails, the run tries it up to three times.
+
 To return to an older version, re-run its `Deploy` run in GitHub.
 On the server, `journalctl -u supawave-deploy` shows past deploys. While
 `/run/supawave-maintenance` exists, deploys are refused.

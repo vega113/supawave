@@ -1,0 +1,15 @@
+{
+  "releaseId": "2026-12-24-deploy-download-retry",
+  "version": "unreleased",
+  "date": "2026-12-24",
+  "title": "Deploys survive a dropped image download",
+  "summary": "A network error while the server downloads a new version no longer stops the update.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "The deploy tries the image download up to three times."
+      ]
+    }
+  ]
+}

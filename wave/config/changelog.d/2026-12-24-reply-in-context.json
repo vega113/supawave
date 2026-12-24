@@ -1,0 +1,18 @@
+{
+  "releaseId": "2026-12-24-reply-in-context",
+  "version": "unreleased",
+  "date": "2026-12-24",
+  "title": "Replying on a phone keeps the rest of the wave in view",
+  "summary": "Opening the keyboard no longer hides the wave or switches to another reply, and the warning about slow saving appears only when saving is slow.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "When you reply or edit on a phone, the messages above stay on the page and can be scrolled to",
+        "Opening the keyboard no longer jumps to a different reply",
+        "A thread that is shown alone has a bar on top that leads back to the whole wave",
+        "\"Changes are taking longer than usual to save\" no longer appears just because you type for more than five seconds"
+      ]
+    }
+  ]
+}

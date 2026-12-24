@@ -81,10 +81,20 @@
   border-left: none !important;
 }
 
-/* Add padding to the body area to make room for the fixed breadcrumb
- * bar when slide navigation is active. The breadcrumb bar is 28px tall. */
-body.slide-nav-has-breadcrumb {
-  padding-top: 32px;
+/* The breadcrumb bar is the way back to the other messages while a thread is
+ * shown alone. It sits between the top bar and the wave, which makes room. */
+.thread-nav-breadcrumb {
+  position: fixed;
+  top: 41px;
+  left: 0;
+  right: 0;
+  height: 28px;
+  /* Above the wave, below the menus of the top bar */
+  z-index: 0;
+}
+
+body.slide-nav-has-breadcrumb #app {
+  margin-top: 28px;
 }
 
 /* --- Swipe-back visual indicator --- */
@@ -112,22 +122,19 @@ body.slide-nav-has-breadcrumb {
    MOBILE: Touch-friendly sizing (viewport <= 768px)
    ===================================================================== */
 @media (max-width: 768px) {
-  /* Breadcrumb bar: taller for 44px touch targets */
-  .breadcrumb {
+  /* Breadcrumb bar: taller for 44px touch targets, below a taller top bar */
+  .thread-nav-breadcrumb {
+    top: 49px;
     height: 44px;
-    line-height: 44px;
-    font-size: 15px;
-    padding: 0 16px;
-    min-height: 44px;
   }
 
-  /* Each breadcrumb segment must be at least 44px tall for touch */
-  .breadcrumbSegment,
-  .breadcrumbCurrent {
-    min-height: 44px;
-    line-height: 44px;
-    display: inline-block;
-    padding: 0 6px;
+  body.slide-nav-has-breadcrumb #app {
+    margin-top: 44px;
+  }
+
+  /* The list of waves is shown instead of the wave */
+  body:not(.mobile-wave-open) .thread-nav-breadcrumb {
+    display: none;
   }
 
   /* Thread toggle buttons: 44px tap target */

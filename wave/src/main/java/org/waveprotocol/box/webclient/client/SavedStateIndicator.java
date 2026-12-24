@@ -38,10 +38,9 @@ import java.util.logging.Logger;
  * Simple saved state indicator.
  *
  * <p>In addition to updating the topbar icon, this indicator shows a
- * persistent toast notification when the blip has been in the "unsaved"
- * state for more than {@link #UNSAVED_WARNING_DELAY_MS} milliseconds.
- * The toast auto-dismisses when the save completes. It only fires once
- * per unsaved period to avoid spamming the user.
+ * persistent toast notification when there is unsaved data and nothing has
+ * been saved for more than {@link #UNSAVED_WARNING_DELAY_MS} milliseconds.
+ * The toast auto-dismisses as soon as something is saved.
  *
  * @author danilatos@google.com (Daniel Danilatos)
  * @author yurize@apache.org (Yuri Zelikov)
@@ -102,8 +101,7 @@ public class SavedStateIndicator implements UnsavedDataListener, UnsavedDataList
   private SavedState currentSavedState = SavedState.SAVED;
 
   /**
-   * Whether the unsaved-warning toast has already been shown for the current
-   * unsaved period. Reset when state transitions back to SAVED.
+   * Whether the unsaved-warning toast is shown. Reset when something is saved.
    */
   private boolean unsavedWarningShown;
 
@@ -139,6 +137,11 @@ public class SavedStateIndicator implements UnsavedDataListener, UnsavedDataList
           public void onStateChanged(boolean hasUnsavedData) {
             setSavedState(hasUnsavedData ? SavedState.UNSAVED : SavedState.SAVED);
             maybeUpdateDisplay();
+          }
+
+          @Override
+          public void onProgress() {
+            restartUnsavedWarning();
           }
         });
     this.defaultListener = stateTracker.create(DEFAULT_WAVELET_ID);
@@ -217,15 +220,27 @@ public class SavedStateIndicator implements UnsavedDataListener, UnsavedDataList
 
     if (newState == SavedState.UNSAVED && previousState == SavedState.SAVED) {
       // Entering unsaved state -- start the warning timer.
-      unsavedWarningShown = false;
-      scheduler.scheduleDelayed(unsavedWarningTask, UNSAVED_WARNING_DELAY_MS);
+      restartUnsavedWarning();
     } else if (newState == SavedState.SAVED && previousState == SavedState.UNSAVED) {
       // Returning to saved state -- cancel timer and dismiss any visible toast.
-      scheduler.cancel(unsavedWarningTask);
-      if (unsavedWarningShown) {
-        ToastNotification.dismissPersistent(UNSAVED_TOAST_ID);
-      }
-      unsavedWarningShown = false;
+      clearUnsavedWarning();
     }
+  }
+
+  /**
+   * Warns after a delay from now. Someone who types without a pause has unsaved
+   * data all the time, so it is the time since the last save that matters.
+   */
+  private void restartUnsavedWarning() {
+    clearUnsavedWarning();
+    scheduler.scheduleDelayed(unsavedWarningTask, UNSAVED_WARNING_DELAY_MS);
+  }
+
+  private void clearUnsavedWarning() {
+    scheduler.cancel(unsavedWarningTask);
+    if (unsavedWarningShown) {
+      ToastNotification.dismissPersistent(UNSAVED_TOAST_ID);
+    }
+    unsavedWarningShown = false;
   }
 }

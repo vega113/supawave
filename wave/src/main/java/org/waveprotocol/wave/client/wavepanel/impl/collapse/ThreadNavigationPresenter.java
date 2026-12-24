@@ -28,6 +28,7 @@ import com.google.gwt.event.logical.shared.ValueChangeHandler;
 import com.google.gwt.event.shared.HandlerRegistration;
 import com.google.gwt.http.client.URL;
 import com.google.gwt.user.client.History;
+import com.google.gwt.user.client.ui.RootPanel;
 
 import org.waveprotocol.wave.client.wavepanel.impl.edit.EditSession;
 import org.waveprotocol.wave.client.wavepanel.view.InlineThreadView;
@@ -228,7 +229,7 @@ public final class ThreadNavigationPresenter {
 
     // Save original token when entering the first level.
     if (navigationStack.size() == 1) {
-      originalHistoryToken = History.getToken();
+      originalHistoryToken = ThreadNavigationHistory.stripMetadata(History.getToken());
     }
 
     NavigationEntry current = navigationStack.get(navigationStack.size() - 1);
@@ -332,46 +333,50 @@ public final class ThreadNavigationPresenter {
   }
 
   /**
-   * Re-evaluates the current wave layout and promotes the deepest expanded
-   * inline thread into focused-thread mode when the inline presentation no
-   * longer leaves enough usable width.
+   * Restores the focused thread named by the browser history token, e.g. after
+   * a reload. Threads are never entered for any other reason than the token or
+   * a user action, since that hides all other messages of the wave.
    */
   public void reconcileFocusedThreadLayout(TopConversationView waveUi) {
     if (waveUi == null) {
       return;
     }
-
-    // Refresh pixel width on already-focused threads so resize/rotation is reflected.
-    if (!navigationStack.isEmpty()) {
-      NavigationEntry top = navigationStack.get(navigationStack.size() - 1);
-      Element topElement = Document.get().getElementById(top.getThreadId());
-      if (topElement != null) {
-        applyFocusedThreadStyles(topElement);
-      }
-    }
-
     String focusedBlipId =
         extractHistoryParam(History.getToken(), ThreadNavigationHistory.HISTORY_PARAM_FOCUS);
     if (focusedBlipId != null && !focusedBlipId.isEmpty()) {
       Element focusedThread = findThreadByFocusedBlipId(waveUi, focusedBlipId);
       if (focusedThread != null) {
         restoreFocusedThreadPath(focusedThread);
-        return;
       }
     }
+  }
 
-    Element candidate = findDeepestExpandedInlineThread(waveUi);
-    if (candidate == null) {
+  /**
+   * Adapts the thread that is currently entered, if any, to a new window size.
+   * Phones also resize the window when the keyboard opens, so this must not
+   * change which thread is shown.
+   */
+  public void refreshFocusedThreadLayout() {
+    if (navigationStack.isEmpty()) {
       return;
     }
-    if (!ThreadFocusPolicy.shouldUseFocusedThread(
-        MobileDetector.isMobile(),
-        computeThreadDepthFromElement(candidate),
-        measureAvailableContentWidth(candidate, waveUi),
-        false)) {
-      return;
+    NavigationEntry top = navigationStack.get(navigationStack.size() - 1);
+    Element topElement = Document.get().getElementById(top.getThreadId());
+    if (topElement != null) {
+      applyFocusedThreadStyles(topElement);
     }
-    restoreFocusedThreadPath(candidate);
+  }
+
+  /** Forgets all navigation state, because the wave is being closed. */
+  public void reset() {
+    navigationStack.clear();
+    unreadCounts.clear();
+    originalHistoryToken = null;
+    disableHistoryIntegration();
+    updateBreadcrumb();
+    if (breadcrumb != null && breadcrumb.isAttached()) {
+      breadcrumb.removeFromParent();
+    }
   }
 
   /**
@@ -471,20 +476,7 @@ public final class ThreadNavigationPresenter {
     // Phase 6: end any active edit session before exiting
     endActiveEditSession();
 
-    // Pop the top entry
-    NavigationEntry entry = navigationStack.remove(navigationStack.size() - 1);
-
-    // Restore hidden siblings
-    restoreSiblings(entry);
-
-    // Remove slide-active class and aria-live
-    Element threadElement = Document.get().getElementById(entry.getThreadId());
-    if (threadElement != null) {
-      clearFocusedThreadStyles(threadElement);
-      restoreThreadPlacement(entry, threadElement);
-      threadElement.removeClassName(SLIDE_ACTIVE_CLASS);
-      threadElement.removeAttribute("aria-live");
-    }
+    NavigationEntry entry = popEntry();
 
     // Pop browser history entry
     popHistoryState();
@@ -513,6 +505,25 @@ public final class ThreadNavigationPresenter {
   }
 
   /**
+   * Takes the top entry off the stack and shows again what it had hidden. The
+   * entry has to be off the stack by then, because elements hidden by an entry
+   * on the stack stay hidden.
+   */
+  private NavigationEntry popEntry() {
+    NavigationEntry entry = navigationStack.remove(navigationStack.size() - 1);
+    restoreSiblings(entry);
+
+    Element threadElement = Document.get().getElementById(entry.getThreadId());
+    if (threadElement != null) {
+      clearFocusedThreadStyles(threadElement);
+      restoreThreadPlacement(entry, threadElement);
+      threadElement.removeClassName(SLIDE_ACTIVE_CLASS);
+      threadElement.removeAttribute("aria-live");
+    }
+    return entry;
+  }
+
+  /**
    * Exits all the way back to the root, restoring all hidden siblings
    * and clearing the breadcrumb bar.
    */
@@ -520,27 +531,10 @@ public final class ThreadNavigationPresenter {
     // Phase 6: end any active edit session before exiting
     endActiveEditSession();
 
-    // Restore in reverse order
-    for (int i = navigationStack.size() - 1; i >= 0; i--) {
-      NavigationEntry entry = navigationStack.get(i);
-      restoreSiblings(entry);
-
-      Element threadElement = Document.get().getElementById(entry.getThreadId());
-      if (threadElement != null) {
-        clearFocusedThreadStyles(threadElement);
-        restoreThreadPlacement(entry, threadElement);
-        threadElement.removeClassName(SLIDE_ACTIVE_CLASS);
-        threadElement.removeAttribute("aria-live");
-      }
+    int rootScroll = navigationStack.isEmpty() ? 0 : navigationStack.get(0).getScrollPosition();
+    while (!navigationStack.isEmpty()) {
+      popEntry();
     }
-
-    // Restore scroll of the first entry (root level)
-    int rootScroll = 0;
-    if (!navigationStack.isEmpty()) {
-      rootScroll = navigationStack.get(0).getScrollPosition();
-    }
-
-    navigationStack.clear();
 
     // Pop browser history state back to root
     popHistoryState();
@@ -579,16 +573,7 @@ public final class ThreadNavigationPresenter {
     endActiveEditSession();
 
     while (navigationStack.size() > targetLevel) {
-      NavigationEntry entry = navigationStack.remove(navigationStack.size() - 1);
-      restoreSiblings(entry);
-
-      Element threadElement = Document.get().getElementById(entry.getThreadId());
-      if (threadElement != null) {
-        clearFocusedThreadStyles(threadElement);
-        restoreThreadPlacement(entry, threadElement);
-        threadElement.removeClassName(SLIDE_ACTIVE_CLASS);
-        threadElement.removeAttribute("aria-live");
-      }
+      popEntry();
     }
 
     // Update browser history state
@@ -683,16 +668,7 @@ public final class ThreadNavigationPresenter {
     // Pop all entries from the deleted index onward (the deleted thread
     // and any children navigated into after it)
     for (int i = navigationStack.size() - 1; i >= deletedIndex; i--) {
-      NavigationEntry entry = navigationStack.remove(i);
-      restoreSiblings(entry);
-
-      Element threadElement = Document.get().getElementById(entry.getThreadId());
-      if (threadElement != null) {
-        clearFocusedThreadStyles(threadElement);
-        restoreThreadPlacement(entry, threadElement);
-        threadElement.removeClassName(SLIDE_ACTIVE_CLASS);
-        threadElement.removeAttribute("aria-live");
-      }
+      popEntry();
     }
 
     // Update the breadcrumb to reflect the new stack
@@ -946,23 +922,6 @@ public final class ThreadNavigationPresenter {
     return true;
   }
 
-  private int computeThreadDepthFromElement(Element threadElement) {
-    int depth = 0;
-    Element current = threadElement.getParentElement();
-    while (current != null) {
-      String kind = current.getAttribute("kind");
-      if ("t".equals(kind)) {
-        depth++;
-      }
-      current = current.getParentElement();
-    }
-    return depth;
-  }
-
-  private Element findDeepestExpandedInlineThread(TopConversationView waveUi) {
-    return findDeepestExpandedInlineThreadNative(hackExtractScrollElement(waveUi));
-  }
-
   private static Element hackExtractScrollElement(TopConversationView waveUi) {
     if (!(waveUi instanceof TopConversationViewImpl)) {
       return null;
@@ -976,47 +935,6 @@ public final class ThreadNavigationPresenter {
     }
     return intrinsic.getThreadContainer();
   }
-
-  private static native Element findDeepestExpandedInlineThreadNative(Element root) /*-{
-    if (!root || !root.querySelectorAll) {
-      return null;
-    }
-
-    var nodes = root.querySelectorAll('[kind="t"]');
-    var best = null;
-    var bestDepth = -1;
-
-    for (var i = 0; i < nodes.length; i++) {
-      var node = nodes[i];
-      if (node.getAttribute('c') === 'c') {
-        continue;
-      }
-      // Skip threads hidden by a collapsed ancestor thread.
-      var ancestor = node.parentElement;
-      var hiddenByAncestor = false;
-      while (ancestor && ancestor !== root) {
-        if (ancestor.getAttribute && ancestor.getAttribute('kind') === 't'
-            && ancestor.getAttribute('c') === 'c') {
-          hiddenByAncestor = true;
-          break;
-        }
-        ancestor = ancestor.parentElement;
-      }
-      if (hiddenByAncestor) {
-        continue;
-      }
-      var depthAttr = node.getAttribute('data-depth');
-      var depth = depthAttr ? parseInt(depthAttr, 10) : -1;
-      if (isNaN(depth)) {
-        depth = -1;
-      }
-      if (depth > bestDepth) {
-        bestDepth = depth;
-        best = node;
-      }
-    }
-    return best;
-  }-*/;
 
   private Element findThreadByFocusedBlipId(TopConversationView waveUi, String blipId) {
     return findThreadByFocusedBlipIdNative(hackExtractScrollElement(waveUi), blipId);
@@ -1032,7 +950,7 @@ public final class ThreadNavigationPresenter {
       var current = node.parentElement;
       while (current) {
         if (current.getAttribute && current.getAttribute('kind') === 'b') {
-          if (current.id === blipId) {
+          if (current.getAttribute('data-blip-id') === blipId) {
             return node;
           }
           break;
@@ -1043,11 +961,19 @@ public final class ThreadNavigationPresenter {
     return null;
   }-*/;
 
-  private String buildHistoryToken(String focusedBlipId, int depth) {
+  /**
+   * Builds a token that names a focused thread by its parent blip. The token has
+   * the blip's id in the model, because DOM ids are generated anew in every
+   * session and would name an unrelated blip after a reload.
+   */
+  private String buildHistoryToken(String parentBlipDomId, int depth) {
     String baseToken = originalHistoryToken;
     if (baseToken == null || baseToken.isEmpty()) {
       baseToken = History.getToken();
     }
+    Element parentBlip = parentBlipDomId == null || parentBlipDomId.isEmpty()
+        ? null : Document.get().getElementById(parentBlipDomId);
+    String focusedBlipId = parentBlip == null ? null : parentBlip.getAttribute("data-blip-id");
     String encodedFocus =
         focusedBlipId == null || focusedBlipId.isEmpty()
             ? null
@@ -1107,7 +1033,7 @@ public final class ThreadNavigationPresenter {
     while (current != null) {
       String kind = current.getAttribute("kind");
       if ("b".equals(kind)) {
-        String text = getTextContent(current);
+        String text = getTextContent(findFirstChildByKind(current, "document"));
         if (text != null && !text.isEmpty()) {
           text = text.trim();
           if (text.length() > MAX_BREADCRUMB_LABEL_LENGTH) {
@@ -1126,9 +1052,12 @@ public final class ThreadNavigationPresenter {
    * Gets the text content of an element, truncating to avoid excessive processing.
    */
   private String getTextContent(Element element) {
-    String text = element.getInnerText();
-    if (text != null && text.length() > MAX_BREADCRUMB_LABEL_LENGTH + 10) {
-      text = text.substring(0, MAX_BREADCRUMB_LABEL_LENGTH + 10);
+    String text = element == null ? null : element.getInnerText();
+    if (text != null) {
+      text = text.trim();
+      if (text.length() > MAX_BREADCRUMB_LABEL_LENGTH + 10) {
+        text = text.substring(0, MAX_BREADCRUMB_LABEL_LENGTH + 10);
+      }
     }
     return text;
   }
@@ -1224,7 +1153,7 @@ public final class ThreadNavigationPresenter {
     } else {
       List<String> labels = new ArrayList<String>();
       List<Integer> badges = new ArrayList<Integer>();
-      labels.add("Wave");
+      labels.add("\u2190 Wave");
       badges.add(0); // root segment has no badge
       for (NavigationEntry entry : navigationStack) {
         labels.add(entry.getBreadcrumbLabel());
@@ -1232,6 +1161,9 @@ public final class ThreadNavigationPresenter {
         badges.add(count != null ? count : 0);
       }
       breadcrumb.updateWithBadges(labels, badges);
+      if (!breadcrumb.isAttached()) {
+        RootPanel.get().add(breadcrumb);
+      }
       breadcrumb.show();
       Document.get().getBody().addClassName(BODY_BREADCRUMB_CLASS);
     }

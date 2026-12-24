@@ -213,6 +213,33 @@ async function openReply(page: Page): Promise<{ editor: Locator; root: Locator; 
   return { editor, root, reply };
 }
 
+/** Opens a new wave with a blip, a reply "first" to it, and a reply "second" to that. */
+async function openNestedReplies(
+  page: Page
+): Promise<{ root: Locator; reply: Locator; nested: Locator }> {
+  const { editor, root, reply } = await openReply(page);
+  const keyboard = new SoftKeyboard(await page.context().newCDPSession(page));
+  await keyboard.commit("first");
+  // What is being replied to can still be read.
+  await expect(documentOf(root)).toBeVisible();
+  await clickDone(page);
+
+  const byId = async (blip: Locator) =>
+    page.locator(`[kind='b'][data-blip-id="${await blip.getAttribute("data-blip-id")}"]`);
+  const first = await byId(reply);
+  await first.locator("[data-option='reply']").first().click({ force: true });
+  await expect(editor).toBeFocused();
+  await keyboard.commit("second");
+  await clickDone(page);
+  await expect(page.locator("#unsavedStateContainer")).toHaveClass(/\bsaved\b/);
+  // By id, because a thread that is shown alone is not inside its parent blip.
+  const nested = await byId(first.locator("[kind='b'][data-blip-id]"));
+  // Until a reload, new replies are rendered inside the text of their parent blip.
+  await page.reload();
+  await expect(documentOf(nested)).toHaveText("second");
+  return { root, reply: first, nested };
+}
+
 test.describe("GWT editor with an Android soft keyboard", () => {
   test.setTimeout(120_000);
 
@@ -262,11 +289,44 @@ test.describe("GWT editor with an Android soft keyboard", () => {
     await expect(documentOf(reply)).toHaveText("one two three");
   });
 
-  test("a reply that fills the screen is not cut off on the left", async ({ page }) => {
-    const { reply } = await openReply(page);
+  test("opening the keyboard does not switch to another reply", async ({ page }) => {
+    const { root, reply, nested } = await openNestedReplies(page);
+    await reply.locator("[data-option='edit']").first().click({ force: true });
+    await expect(page.locator(".wave-editor-on")).toHaveCount(1);
+
+    // Chrome on Android makes the page shorter while the keyboard is open.
+    await page.setViewportSize({ width: 360, height: 360 });
+    const keyboard = new SoftKeyboard(await page.context().newCDPSession(page));
+    await keyboard.commit("!");
+    await expect(documentOf(reply)).toHaveText("first!");
+    for (const blip of [root, reply, nested]) {
+      await expect(documentOf(blip)).toBeVisible();
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
+    await clickDone(page);
+    await expect(documentOf(reply)).toHaveText("first!");
+    await expect(documentOf(root)).toHaveText("hello");
+    await expect(documentOf(nested)).toHaveText("second");
+  });
+
+  test("a thread shown alone fits the screen and has a way back", async ({ page }) => {
+    const { root, nested } = await openNestedReplies(page);
+    const thread = page.locator("[kind='t'][data-depth='1']");
+    const toggle = page.locator(`[id="${await thread.getAttribute("id")}"] [kind='g']`).first();
+    await toggle.click({ force: true });
+    await expect(documentOf(nested)).toBeHidden();
+    await toggle.click({ force: true });
+
     await expect(page.locator(".slide-nav-active")).toHaveCount(1);
+    await expect(documentOf(nested)).toBeVisible();
+    await expect(documentOf(root)).toBeHidden();
     await expect
-      .poll(() => reply.evaluate(blip => blip.getBoundingClientRect().left))
+      .poll(() => nested.evaluate(blip => blip.getBoundingClientRect().left))
       .toBeGreaterThanOrEqual(0);
+
+    await page.locator(".thread-nav-breadcrumb-segment").first().tap();
+    await expect(page.locator(".slide-nav-active")).toHaveCount(0);
+    await expect(documentOf(root)).toBeVisible();
+    await expect(documentOf(nested)).toBeVisible();
   });
 });

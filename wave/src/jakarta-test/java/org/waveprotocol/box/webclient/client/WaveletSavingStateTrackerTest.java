@@ -76,10 +76,33 @@ public final class WaveletSavingStateTrackerTest {
     assertEquals(Arrays.asList(Boolean.TRUE, Boolean.FALSE), stateListener.states);
   }
 
+  @Test
+  public void reportsProgressWhenSomethingIsSavedWhileMoreIsUnsaved() {
+    RecordingStateListener stateListener = new RecordingStateListener();
+    WaveletSavingStateTracker tracker = new WaveletSavingStateTracker(stateListener);
+    UnsavedDataListener listener = tracker.create(WAVELET_ID_1);
+
+    listener.onUpdate(new FakeUnsavedDataInfo(2, 2, 5L));
+    listener.onUpdate(new FakeUnsavedDataInfo(3, 3, 5L));
+    int progressBeforeSave = stateListener.progress;
+    listener.onUpdate(new FakeUnsavedDataInfo(1, 1, 7L));
+    assertEquals(progressBeforeSave + 1, stateListener.progress);
+    listener.onUpdate(new FakeUnsavedDataInfo(0, 0, 8L));
+
+    assertEquals(progressBeforeSave + 1, stateListener.progress);
+    assertEquals(Arrays.asList(Boolean.TRUE, Boolean.FALSE), stateListener.states);
+  }
+
   private static final class RecordingStateListener
       implements WaveletSavingStateTracker.OverallStateListener {
 
     private final List<Boolean> states = new ArrayList<Boolean>();
+    private int progress;
+
+    @Override
+    public void onProgress() {
+      progress++;
+    }
 
     @Override
     public void onStateChanged(boolean hasUnsavedData) {
@@ -90,12 +113,19 @@ public final class WaveletSavingStateTrackerTest {
   private static final class FakeUnsavedDataInfo implements UnsavedDataListener.UnsavedDataInfo {
     private final int unacknowledgedSize;
     private final int uncommittedSize;
+    private final long lastCommitVersion;
 
     private FakeUnsavedDataInfo(int unacknowledgedSize) {
       this(unacknowledgedSize, unacknowledgedSize);
     }
 
     private FakeUnsavedDataInfo(int unacknowledgedSize, int uncommittedSize) {
+      this(unacknowledgedSize, uncommittedSize, 0L);
+    }
+
+    private FakeUnsavedDataInfo(
+        int unacknowledgedSize, int uncommittedSize, long lastCommitVersion) {
+      this.lastCommitVersion = lastCommitVersion;
       this.unacknowledgedSize = unacknowledgedSize;
       this.uncommittedSize = uncommittedSize;
     }
@@ -122,7 +152,7 @@ public final class WaveletSavingStateTrackerTest {
 
     @Override
     public long lastCommitVersion() {
-      return 0L;
+      return lastCommitVersion;
     }
 
     @Override

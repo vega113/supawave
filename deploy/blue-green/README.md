@@ -31,6 +31,7 @@ and [plan](../../docs/superpowers/plans/2026-04-01-blue-green-deploy.md).
    - variable `CONTABO_HOST_FINGERPRINT`, see
      [contabo.md](../../docs/deployment/contabo.md)
    - variable `AUTO_DEPLOY_ENABLED`: set it to `false` to deploy only by hand
+
    They were set for the old server, so point them at the new one.
 4. The deploy workflow also runs `deploy/supawave-host/provision.sh`, which tunes
    the kernel and creates a 32 GB swap file. Remove that call if the host is small.
@@ -41,7 +42,9 @@ and [plan](../../docs/superpowers/plans/2026-04-01-blue-green-deploy.md).
    ```
 
    Update the workflow paths in `scripts/tests/test_deploy_sanity_gate.py` and
-   `scripts/tests/test_contabo_host_key_workflows.py` in the same change.
+   `scripts/tests/test_contabo_host_key_workflows.py` in the same change, and remove
+   `test_no_active_workflow_deploys_to_a_server` from
+   `scripts/tests/test_single_instance_deploy.py`, which guards against exactly this.
 
 If `DEPLOY_ROOT` was deployed with `deploy/caddy/deploy.sh`, the first blue-green
 deploy converts it: it stops the single `wave` container, moves its indexes and

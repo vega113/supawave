@@ -109,6 +109,11 @@ prepare_release() {
       exit 1
     }
   done
+  # Such a release came from another setup: it cannot be restarted from here.
+  if [ -e "$current_dir" ] && [ ! -f "$current_dir/image-ref" ]; then
+    echo "[deploy] ERROR: $current_dir was not made by this script; move it away first" >&2
+    exit 1
+  fi
   login_registry_if_needed
   retry docker pull "$WAVE_IMAGE" >/dev/null
 }
@@ -130,12 +135,10 @@ activate_release() {
   done
   perl -pi -e "s/wave\\.example\\.test/${CANONICAL_HOST}/g" "$next_dir/application.conf"
   echo "$WAVE_IMAGE" > "$next_dir/image-ref"
-  # A release without image-ref was not made by this script and cannot be restarted.
-  if [ -f "$current_dir/image-ref" ]; then
+  if [ -d "$current_dir" ]; then
     rm -rf "$previous_dir"
     mv "$current_dir" "$previous_dir"
   fi
-  rm -rf "$current_dir"
   mv "$next_dir" "$current_dir"
 }
 

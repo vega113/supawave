@@ -103,6 +103,16 @@ class SingleInstanceDeployTest(unittest.TestCase):
     ops = (self.root / "ops").read_text(encoding="utf-8")
     self.assertEqual(1, ops.count("--force-recreate"))
 
+  def test_release_of_another_setup_is_not_deleted(self):
+    foreign = self.root / "deploy" / "releases" / "current" / "compose.yml"
+    foreign.parent.mkdir(parents=True)
+    foreign.write_text("services: {}\n", encoding="utf-8")
+    result = self.deploy("one")
+    self.assertNotEqual(0, result.returncode)
+    self.assertIn("was not made by this script", result.stderr)
+    self.assertTrue(foreign.exists())
+    self.assertIsNone(self.running())
+
   def test_blue_green_takes_over_a_single_instance(self):
     self.deploy("one")
     shutil.rmtree(self.root / "bundle")

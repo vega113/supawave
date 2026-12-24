@@ -1,19 +1,21 @@
 # Caddy Deployment Assets
 
-This directory contains the canonical provider-neutral deployment assets for the
-Caddy-fronted Wave topology.
+One Wave instance, MongoDB and Caddy in Docker Compose, sized for a server with
+4 threads and 8 GB of RAM. The site is down for a minute or two during a deploy.
 
-Use these files when:
-- running Wave behind Caddy on a generic Linux host
-- validating the canonical Docker-based deployment layout
-- deriving provider-specific overlays from the generic deployment story
+- `compose.yml`: the containers and their memory limits
+- `Caddyfile`: public TLS, redirects and the reverse proxy
+- `application.conf`: Wave settings
+- `deploy.sh`: `deploy`, `rollback` and `status`, run on the host
+- `deploy.env.example`: settings for `$DEPLOY_ROOT/shared/deploy.env`
 
-Files:
-- `Caddyfile`: public TLS and reverse-proxy rules
-- `compose.yml`: Docker Compose topology for `wave + caddy`
-- `application.conf`: Wave runtime config for the Caddy-fronted deployment
-- `deploy.sh`: host-side deploy and rollback helper
-- `deploy.env.example`: example registry/deploy environment variables
+`deploy.sh deploy` pulls the image before it stops anything, replaces the running
+version, then checks health, migrations, login, search and the public address. If a
+check fails it starts the previous release again. A database migration is not undone.
 
-Provider-specific examples should point back here instead of forking behavior
-silently.
+```bash
+DEPLOY_ROOT=/path/to/root WAVE_IMAGE=ghcr.io/vega113/supawave:<commit SHA> ./deploy.sh deploy
+```
+
+The current production host has its own `/srv/supawave/deploy-wave` script, see
+`docs/deployment/contabo.md`. For two slots without downtime see `../blue-green/`.

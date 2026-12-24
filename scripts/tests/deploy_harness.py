@@ -23,7 +23,7 @@ def run_deploy_script(
 ) -> subprocess.CompletedProcess[str]:
   bash_path = find_bash()
   if bash_path is None:
-    raise unittest.SkipTest("requires bash >= 4 to execute deploy/caddy/deploy.sh")
+    raise unittest.SkipTest("requires bash >= 4 to execute deploy/blue-green/deploy.sh")
 
   with tempfile.TemporaryDirectory(prefix="deploy-script-") as tmp_dir:
     temp_dir = Path(tmp_dir)

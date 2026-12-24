@@ -7,8 +7,8 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEPLOY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "deploy-contabo.yml"
-ROLLBACK_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "rollback-contabo.yml"
+DEPLOY_WORKFLOW = REPO_ROOT / "deploy" / "blue-green" / "workflows" / "deploy-contabo.yml"
+ROLLBACK_WORKFLOW = REPO_ROOT / "deploy" / "blue-green" / "workflows" / "rollback-contabo.yml"
 TRUST_SCRIPT = REPO_ROOT / "scripts" / "deployment" / "trust-ssh-host-key.sh"
 
 FINGERPRINT_ENV = (

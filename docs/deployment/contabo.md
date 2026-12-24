@@ -5,23 +5,32 @@ Read these first:
 - [linux-host.md](linux-host.md)
 - [caddy.md](caddy.md)
 
-Contabo-specific assumptions in the current project history:
-- host user: `ubuntu`
-- deploy root example: `~/supawave`
-- canonical hostname: `supawave.ai`
-- legacy redirect hostname: `wave.supawave.ai`
-- redirect hostname: `www.supawave.ai`
+## Production
 
-The canonical deploy assets are now provider-neutral and live under `deploy/caddy/`.
-Do not treat `deploy/contabo/` as the source of truth for new work.
+SupaWave runs as one instance on a small Contabo server, in `/srv/supawave`:
+Wave, MongoDB and Caddy. `supawave.ai` is the canonical host;
+`wave.supawave.ai` and `www.supawave.ai` redirect to it.
 
-## GitHub Actions Host Key Pinning
+Merging to `main` does not deploy. To update:
 
-Both Contabo deployment workflows require a pinned SSH host key fingerprint before
-opening an SSH connection:
+1. Run the `Publish Image` workflow by hand on the wanted commit. It builds
+   `ghcr.io/vega113/supawave:<commit SHA>` and does not touch the server.
+2. Back up MongoDB and the files on the server.
+3. On the server, pull the image and run `/srv/supawave/deploy-wave <commit SHA>`.
 
-- `.github/workflows/deploy-contabo.yml`
-- `.github/workflows/rollback-contabo.yml`
+`deploy-wave` lives only on the server. The repository's own single-instance assets
+are in `deploy/caddy/`; they use a different directory layout, so do not run
+`deploy/caddy/deploy.sh` against `/srv/supawave`.
+
+## Returning to blue-green
+
+The previous two-slot setup and its GitHub Actions workflows are kept, inactive, in
+`deploy/blue-green/`. Its README lists the steps to bring it back.
+
+### Host key pinning
+
+Its two workflows require a pinned SSH host key fingerprint before opening an SSH
+connection.
 
 Configure `CONTABO_HOST_FINGERPRINT` as a repository variable (recommended) or a
 repository secret. Use the `SHA256:...` fingerprint for the trusted Contabo SSH

@@ -26,7 +26,7 @@ Read in this order:
 
 ## Mongo Migrations
 - Mongo schema and index changes for Mongo-backed startup must be versioned with Mongock change units under `wave/src/main/java/org/waveprotocol/box/server/persistence/migrations/changesets/`.
-- Automated Mongo migrations must stay compatible across the `N`/`N-1` blue-green overlap window; breaking changes are manual-only.
+- Automated Mongo migrations must keep version `N-1` working, so that a rollback (or the archived blue-green setup) stays possible; breaking changes are manual-only.
 - Authoring and verification instructions live in `docs/runbooks/mongo-migrations.md`.
 
 ## Role Summary

@@ -27,12 +27,14 @@ Use the canonical provider-neutral assets under:
 - `deploy/caddy/deploy.sh`
 - `deploy/caddy/deploy.env.example`
 
+They run one Wave instance. The former two-slot setup is kept in `deploy/blue-green/`.
+
 ## Validation
 
 Docker-based validation:
 ```bash
 bash -n scripts/deployment/bootstrap-linux-host.sh
-WAVE_IMAGE=ghcr.io/example/wave:test DEPLOY_ROOT=/tmp/supawave WAVE_INTERNAL_PORT=9898 CANONICAL_HOST=wave.example.test ROOT_HOST=example.test WWW_HOST=www.example.test docker compose -f deploy/caddy/compose.yml config
+WAVE_IMAGE=ghcr.io/example/wave:test DEPLOY_ROOT=/tmp/supawave CANONICAL_HOST=wave.example.test ROOT_HOST=example.test WWW_HOST=www.example.test docker compose -f deploy/caddy/compose.yml config
 ```
 
 At runtime, confirm:

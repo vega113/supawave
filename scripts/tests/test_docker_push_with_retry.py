@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "docker-push-with-retry.sh"
-DEPLOY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "deploy-contabo.yml"
+DEPLOY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "publish-image.yml"
 
 
 class DockerPushWithRetryTest(unittest.TestCase):

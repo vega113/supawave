@@ -1,0 +1,17 @@
+{
+  "releaseId": "2026-12-24-wave-list-after-restart",
+  "version": "unreleased",
+  "date": "2026-12-24",
+  "title": "Faster wave list after an update",
+  "summary": "The wave list no longer takes minutes or stays empty after the server restarts.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "The state of waves with a long history is now saved, so a restart no longer rebuilds them from every edit; waves are loaded in the background right after the start.",
+        "The wave list shows that it is loading instead of \"0 of 0\", and no longer drops results that arrive late.",
+        "Removed a repeated word from the wave list title."
+      ]
+    }
+  ]
+}

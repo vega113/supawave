@@ -37,6 +37,7 @@ import org.waveprotocol.wave.model.id.WaveId;
 import org.waveprotocol.wave.model.id.WaveletId;
 import org.waveprotocol.wave.model.id.WaveletName;
 import org.waveprotocol.wave.model.wave.data.ObservableWaveletData;
+import org.waveprotocol.wave.util.logging.Log;
 
 import java.util.Iterator;
 import java.util.Map;
@@ -51,6 +52,8 @@ import java.util.concurrent.TimeUnit;
  * @author soren@google.com (Soren Lassen)
  */
 public class WaveMap {
+
+  private static final Log LOG = Log.get(WaveMap.class);
 
   /**
    * Returns a future whose result is the ids of stored wavelets in the given wave.
@@ -73,6 +76,7 @@ public class WaveMap {
   private final LoadingCache<WaveId, Wave> waves;
   private final WaveletStore<?> store;
   private final CertificateManager certificateManager;
+  private final int maxCachedWaves;
 
   @Inject
   public WaveMap(final DeltaAndSnapshotStore waveletStore,
@@ -86,8 +90,9 @@ public class WaveMap {
 
     this.store = waveletStore;
     this.certificateManager = certificateManager;
+    this.maxCachedWaves = config.getInt("core.wave_cache_size");
     waves = CacheBuilder.newBuilder()
-            .maximumSize(config.getInt("core.wave_cache_size"))
+            .maximumSize(maxCachedWaves)
             .expireAfterAccess(config.getDuration("core.wave_cache_expire", TimeUnit.MINUTES), TimeUnit.MINUTES)
             .build(new CacheLoader<WaveId, Wave>() {
       @Override
@@ -114,6 +119,41 @@ public class WaveMap {
     } catch (PersistenceException e) {
       throw new WaveletStateException("Failed to scan waves", e);
     }
+  }
+
+  /**
+   * Loads the contents of all waves into the cache, unlike {@link #loadAllWavelets()},
+   * which only looks up ids. Loads one wavelet at a time, so requests from users
+   * can get in between. A wave that fails to load is dropped from the cache and
+   * will be retried on access.
+   *
+   * @return the number of waves loaded
+   * @throws WaveletStateException if the list of waves cannot be read
+   */
+  public int loadAllWaveContents() throws WaveletStateException {
+    int loaded = 0;
+    try {
+      ExceptionalIterator<WaveId, PersistenceException> itr = store.getWaveIdIterator();
+      // Loading more waves than fit would only evict the ones loaded before.
+      while (itr.hasNext() && loaded < maxCachedWaves) {
+        WaveId waveId = itr.next();
+        try {
+          for (WaveletId waveletId : lookupWavelets(waveId)) {
+            WaveletContainer wavelet = getWavelet(WaveletName.of(waveId, waveletId));
+            if (wavelet != null) {
+              wavelet.getLastCommittedVersion(); // Waits until the wavelet is loaded.
+            }
+          }
+          loaded++;
+        } catch (WaveletStateException | RuntimeException e) {
+          LOG.warning("Failed to preload wave " + waveId, e);
+          invalidateWave(waveId);
+        }
+      }
+    } catch (PersistenceException e) {
+      throw new WaveletStateException("Failed to scan waves", e);
+    }
+    return loaded;
   }
 
   /**

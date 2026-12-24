@@ -102,6 +102,25 @@ public abstract class DeltaStoreTestBase extends TestCase {
     wavelet.close();
   }
 
+  public void testGetDeltasReadsContiguousRange() throws Exception {
+    DeltaStore store = newDeltaStore();
+    DeltasAccess wavelet = store.open(WAVE1_WAVELET1);
+    WaveletDeltaRecord first = createRecord(0);
+    WaveletDeltaRecord second = createRecord(2);
+    WaveletDeltaRecord third = createRecord(4);
+    wavelet.append(ImmutableList.of(first, second, third));
+    // Another wavelet of the same store must not leak into the result.
+    DeltasAccess other = store.open(WAVE2_WAVELET1);
+    other.append(ImmutableList.of(createRecord(0)));
+    other.close();
+
+    assertEquals(ImmutableList.of(first, second, third), wavelet.getDeltas(0, 6));
+    assertEquals(ImmutableList.of(second), wavelet.getDeltas(2, 4));
+    assertEquals(ImmutableList.of(third), wavelet.getDeltas(4, 100));
+    assertTrue(wavelet.getDeltas(6, 8).isEmpty());
+    wavelet.close();
+  }
+
   public void testDeleteWaveletRemovesDeltas() throws Exception {
     Pair<DeltaStore, WaveletDeltaRecord> pair = newDeltaStoreWithRecord(WAVE1_WAVELET1);
     DeltaStore store = pair.first;
@@ -199,8 +218,14 @@ public abstract class DeltaStoreTestBase extends TestCase {
   // *** Helpers
 
   protected WaveletDeltaRecord createRecord() {
-    HashedVersion targetVersion = HashedVersion.of(0, new byte[] {3, 2, 1});
-    HashedVersion resultingVersion = HashedVersion.of(2, new byte[] {1, 2, 3});
+    return createRecord(0);
+  }
+
+  /** Creates a record of two operations that applies at the given version. */
+  private WaveletDeltaRecord createRecord(long version) {
+    HashedVersion targetVersion =
+        HashedVersion.of(version, version == 0 ? new byte[] {3, 2, 1} : new byte[] {1, 2, 3});
+    HashedVersion resultingVersion = HashedVersion.of(version + 2, new byte[] {1, 2, 3});
 
     List<WaveletOperation> ops =
         ImmutableList.of(UTIL.noOp(), UTIL.addParticipant(TestingConstants.OTHER_PARTICIPANT));

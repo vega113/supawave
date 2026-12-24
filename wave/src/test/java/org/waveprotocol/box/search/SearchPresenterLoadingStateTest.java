@@ -39,6 +39,11 @@ public final class SearchPresenterLoadingStateTest extends TestCase {
     assertFalse(SearchBootstrapUiState.shouldRetryOtSubscriptionOnReconnect(false, false, false));
   }
 
+  public void testOtFailureKeepsWaitingForHttpSearchInFlight() {
+    assertTrue(SearchBootstrapUiState.shouldAwaitHttpBootstrapAfterOtFailure(true));
+    assertFalse(SearchBootstrapUiState.shouldAwaitHttpBootstrapAfterOtFailure(false));
+  }
+
   public void testHttpBootstrapAlwaysRunsWhenOtStarts() {
     assertTrue(SearchBootstrapUiState.shouldBootstrapViaHttpWhenOtStarts());
   }

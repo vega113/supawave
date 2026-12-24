@@ -185,6 +185,25 @@ public class WaveMapTest extends TestCase {
     assertNotNull(waveMap.getLocalWavelet(WAVELET_NAME));
   }
 
+  public void testLoadAllWaveContentsLoadsWavelets() throws Exception {
+    when(waveletStore.getWaveIdIterator()).thenReturn(eitr(WAVE_ID));
+    when(waveletStore.lookup(WAVE_ID)).thenReturn(ImmutableSet.of(WAVELET_ID));
+
+    assertEquals(1, waveMap.loadAllWaveContents());
+    assertTrue(waveMap.getCachedWavelet(WAVELET_NAME).isLoaded());
+  }
+
+  public void testLoadAllWaveContentsDropsWaveThatFails() throws Exception {
+    WaveId broken = WaveId.of(DOMAIN, "broken");
+    when(waveletStore.getWaveIdIterator()).thenReturn(eitr(broken, WAVE_ID));
+    when(waveletStore.lookup(broken)).thenThrow(new PersistenceException("boom"));
+    when(waveletStore.lookup(WAVE_ID)).thenReturn(ImmutableSet.of(WAVELET_ID));
+
+    assertEquals(1, waveMap.loadAllWaveContents());
+    assertFalse(waveMap.getWaves().containsKey(broken));
+    assertTrue(waveMap.getCachedWavelet(WAVELET_NAME).isLoaded());
+  }
+
   public void testGetOrCreateCreatesWavelets() throws WaveletStateException, PersistenceException {
     when(waveletStore.lookup(WAVE_ID)).thenReturn(ImmutableSet.<WaveletId>of());
     LocalWaveletContainer wavelet = waveMap.getOrCreateLocalWavelet(WAVELET_NAME);

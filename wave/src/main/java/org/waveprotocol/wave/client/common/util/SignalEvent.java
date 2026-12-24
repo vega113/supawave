@@ -202,6 +202,9 @@ public interface SignalEvent {
    */
   Point<Node> getInputTargetStart();
 
+  /** @return the end of the range that starts at {@link #getInputTargetStart()}. */
+  Point<Node> getInputTargetEnd();
+
   /**
    * @return The target element of the event
    */

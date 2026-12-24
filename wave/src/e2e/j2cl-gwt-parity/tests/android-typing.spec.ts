@@ -59,6 +59,16 @@ class SoftKeyboard {
     await this.key("keyUp");
   }
 
+  async deleteForward() {
+    await this.key("rawKeyDown", ["deleteForward"]);
+    await this.key("keyUp");
+  }
+
+  async moveLeft() {
+    await this.key("rawKeyDown", ["moveBackward"]);
+    await this.key("keyUp");
+  }
+
   async enter() {
     for (const type of ["keyDown", "keyUp"] as const) {
       await this.cdp.send("Input.dispatchKeyEvent", {
@@ -122,6 +132,19 @@ const SCENARIOS: Array<{
       await k.finishComposing();
     },
     expected: "abd"
+  },
+  {
+    name: "deleting forward across a line end",
+    type: async k => {
+      await k.commit("ab");
+      await k.enter();
+      await k.commit("c");
+      await k.moveLeft();
+      await k.moveLeft();
+      await k.deleteForward();
+      await k.commit("d");
+    },
+    expected: "abdc"
   }
 ];
 
@@ -169,10 +192,12 @@ test.describe("GWT editor with an Android soft keyboard", () => {
 
       // What was typed must have reached the document, not only the page.
       await expect(documentOf(reply)).toHaveText(expected);
-      await page.waitForTimeout(1_000);
-      await page.reload();
-      await expect(documentOf(root)).toHaveText("hello");
-      await expect(documentOf(reply)).toHaveText(expected);
+      // Saving is asynchronous, so allow a few reloads.
+      await expect(async () => {
+        await page.reload();
+        await expect(documentOf(root)).toHaveText("hello", { timeout: 5_000 });
+        await expect(documentOf(reply)).toHaveText(expected, { timeout: 5_000 });
+      }).toPass({ timeout: 30_000 });
     });
   }
 });

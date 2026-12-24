@@ -891,7 +891,8 @@ public final class EditorEventHandler {
         return true;
       }
 
-      if (isDelete && !isWithinTextNode(event.getInputTargetStart(), htmlSelection)) {
+      if (isDelete && !(isInFocusedTextNode(event.getInputTargetStart(), htmlSelection)
+          && isInFocusedTextNode(event.getInputTargetEnd(), htmlSelection))) {
         // The deletion reaches out of the current text run, e.g. joins two lines.
         refreshEditorWithCaret(event);
         ContentNode node = cachedSelection.getFocus().getContainer();
@@ -910,10 +911,11 @@ public final class EditorEventHandler {
     return false;
   }
 
-  private static boolean isWithinTextNode(Point<Node> start, FocusedPointRange<Node> selection) {
-    return start != null && selection != null && start.isInTextNode()
+  private static boolean isInFocusedTextNode(
+      Point<Node> point, FocusedPointRange<Node> selection) {
+    return point != null && selection != null && point.isInTextNode()
         && selection.getFocus().isInTextNode()
-        && start.getContainer() == selection.getFocus().getContainer();
+        && point.getContainer() == selection.getFocus().getContainer();
   }
 
   /** Schedules extraction of the text change that the browser is about to make. */

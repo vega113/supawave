@@ -81,6 +81,7 @@ public class SignalEventImpl implements SignalEvent {
     String getInputType();
     boolean isCancelable();
     Point<Node> getInputTargetStart();
+    Point<Node> getInputTargetEnd();
     int getButton();
     boolean getCtrlKey();
     boolean getMetaKey();
@@ -211,6 +212,10 @@ public class SignalEventImpl implements SignalEvent {
     }-*/;
 
     public final native String getData() /*-{
+      if (this.data == null && this.inputType == 'insertReplacementText' && this.dataTransfer) {
+        // Spelling corrections in rich text carry the new text here instead.
+        return this.dataTransfer.getData('text/plain') || '';
+      }
       return this.data || '';
     }-*/;
 
@@ -223,18 +228,28 @@ public class SignalEventImpl implements SignalEvent {
     }-*/;
 
     public final Point<Node> getInputTargetStart() {
-      Node container = getTargetStartContainer();
-      return container == null
-          ? null : DomHelper.nodeOffsetToNodeletPoint(container, getTargetStartOffset());
+      return getInputTarget(true);
     }
 
-    private native Node getTargetStartContainer() /*-{
+    public final Point<Node> getInputTargetEnd() {
+      return getInputTarget(false);
+    }
+
+    private Point<Node> getInputTarget(boolean start) {
+      Node container = getTargetContainer(start);
+      return container == null
+          ? null : DomHelper.nodeOffsetToNodeletPoint(container, getTargetOffset(start));
+    }
+
+    private native Node getTargetContainer(boolean start) /*-{
       var ranges = this.getTargetRanges ? this.getTargetRanges() : null;
-      return ranges && ranges.length ? ranges[0].startContainer : null;
+      return ranges && ranges.length
+          ? (start ? ranges[0].startContainer : ranges[0].endContainer) : null;
     }-*/;
 
-    private native int getTargetStartOffset() /*-{
-      return this.getTargetRanges()[0].startOffset;
+    private native int getTargetOffset(boolean start) /*-{
+      var range = this.getTargetRanges()[0];
+      return start ? range.startOffset : range.endOffset;
     }-*/;
   }
 
@@ -400,6 +415,11 @@ public class SignalEventImpl implements SignalEvent {
   @Override
   public final Point<Node> getInputTargetStart() {
     return nativeEvent.getInputTargetStart();
+  }
+
+  @Override
+  public final Point<Node> getInputTargetEnd() {
+    return nativeEvent.getInputTargetEnd();
   }
 
   /**

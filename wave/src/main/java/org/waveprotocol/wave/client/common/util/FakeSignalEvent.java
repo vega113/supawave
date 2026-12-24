@@ -128,6 +128,11 @@ public class FakeSignalEvent extends SignalEventImpl {
     }
 
     @Override
+    public Point<Node> getInputTargetEnd() {
+      return null;
+    }
+
+    @Override
     public void preventDefault() {
       defaultPrevented = true;
     }

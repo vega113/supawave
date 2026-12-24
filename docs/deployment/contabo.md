@@ -11,15 +11,38 @@ SupaWave runs as one instance on a small Contabo server, in `/srv/supawave`:
 Wave, MongoDB and Caddy. `supawave.ai` is the canonical host;
 `wave.supawave.ai` and `www.supawave.ai` redirect to it.
 
-Merging to `main` does not deploy. To update:
+Every push to `main`, which includes merging a pull request, updates the site. The
+`Deploy` workflow builds `ghcr.io/vega113/supawave:<commit SHA>` and asks the server
+to install it. The server then:
 
-1. Run the `Publish Image` workflow by hand on the wanted commit. It builds
-   `ghcr.io/vega113/supawave:<commit SHA>` and does not touch the server.
-2. Back up MongoDB and the files on the server.
-3. On the server, pull the image and run `/srv/supawave/deploy-wave <commit SHA>`.
+1. downloads the image and backs up MongoDB to `/srv/supawave/backups` (the last
+   five are kept; they are on the same disk, so they do not replace an outside copy);
+2. restarts Wave with the new image, which takes the site down for a minute or two;
+3. returns to the previous image if the new one is not healthy within four minutes.
+   Database changes are not undone.
 
-`deploy-wave` lives only on the server. The repository's own single-instance assets
-are in `deploy/caddy/`; they use a different directory layout, so do not run
+To return to an older version, re-run its `Deploy` run in GitHub.
+On the server, `journalctl -u supawave-deploy` shows past deploys. While
+`/run/supawave-maintenance` exists, deploys are refused.
+
+### Server setup
+
+`deploy/server/` holds the two scripts used on the server. Changing them in the
+repository does not change the server; copy them to `/srv/supawave/` by hand.
+
+- `github-deploy`: the only command the GitHub key may run
+- `deploy-wave`: switches the image, checks health, and rolls back
+
+`/root/.ssh/authorized_keys` ties the key to that command:
+
+```
+restrict,command="/srv/supawave/github-deploy" ssh-ed25519 <public key> github-deploy
+```
+
+GitHub needs the secrets `SUPAWAVE_SSH_HOST` and `SUPAWAVE_SSH_KEY`, and the variable
+`SUPAWAVE_SSH_HOST_KEY` with the server's public host key (`ssh-ed25519 AAAA...`).
+
+The assets in `deploy/caddy/` use a different directory layout. Do not run
 `deploy/caddy/deploy.sh` against `/srv/supawave`.
 
 ## Returning to blue-green

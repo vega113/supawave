@@ -17,5 +17,5 @@ check fails it starts the previous release again. A database migration is not un
 DEPLOY_ROOT=/path/to/root WAVE_IMAGE=ghcr.io/vega113/supawave:<commit SHA> ./deploy.sh deploy
 ```
 
-The current production host has its own `/srv/supawave/deploy-wave` script, see
+The current production host uses the scripts in `../server/` instead, see
 `docs/deployment/contabo.md`. For two slots without downtime see `../blue-green/`.

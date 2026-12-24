@@ -65,9 +65,12 @@ jobs:
           bash -n scripts/deployment/bootstrap-linux-host.sh
           bash -n deploy/caddy/deploy.sh
           bash -n deploy/blue-green/deploy.sh
+          bash -n deploy/server/deploy-wave
+          bash -n deploy/server/github-deploy
           bash scripts/ci-validate-deploy-healthcheck.sh
           python3 -m unittest scripts.tests.test_doc_guardrails -v
           python3 -m unittest scripts.tests.test_single_instance_deploy -v
+          python3 -m unittest scripts.tests.test_github_deploy -v
           python3 -m unittest scripts.tests.test_deploy_sanity_gate -v
           python3 -m unittest scripts.tests.test_contabo_host_key_workflows -v
           python3 -m unittest scripts.tests.test_send_resend_email -v

@@ -1,0 +1,16 @@
+{
+  "releaseId": "2026-12-24-automatic-deploy",
+  "version": "unreleased",
+  "date": "2026-12-24",
+  "title": "Automatic updates from GitHub",
+  "summary": "Merged changes now reach supawave.ai automatically.",
+  "sections": [
+    {
+      "type": "feature",
+      "items": [
+        "Every change merged to main is built and installed on the server, with a database backup first.",
+        "If a new version does not start properly, the previous one is put back."
+      ]
+    }
+  ]
+}

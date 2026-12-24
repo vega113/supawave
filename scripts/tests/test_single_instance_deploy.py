@@ -10,7 +10,6 @@ from scripts.tests.deploy_harness import find_bash, write_executable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ASSETS = REPO_ROOT / "deploy" / "caddy"
-WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 
 # Records every call. The site is healthy unless the last started image is "bad".
 FAKE_DOCKER = """#!/usr/bin/env bash
@@ -122,10 +121,6 @@ class SingleInstanceDeployTest(unittest.TestCase):
     self.assertEqual("one two", (self.root / "slots").read_text(encoding="utf-8").strip())
     active = self.root / "deploy" / "shared" / "active-slot"
     self.assertEqual("green", active.read_text(encoding="utf-8").strip())
-
-  def test_no_active_workflow_deploys_to_a_server(self):
-    for workflow in WORKFLOWS.glob("*.yml"):
-      self.assertNotIn("CONTABO_SSH", workflow.read_text(encoding="utf-8"), workflow.name)
 
 
 if __name__ == "__main__":

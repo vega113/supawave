@@ -41,10 +41,9 @@ and [plan](../../docs/superpowers/plans/2026-04-01-blue-green-deploy.md).
    git mv deploy/blue-green/workflows/*.yml .github/workflows/
    ```
 
-   Update the workflow paths in `scripts/tests/test_deploy_sanity_gate.py` and
-   `scripts/tests/test_contabo_host_key_workflows.py` in the same change, and remove
-   `test_no_active_workflow_deploys_to_a_server` from
-   `scripts/tests/test_single_instance_deploy.py`, which guards against exactly this.
+   Remove `.github/workflows/deploy.yml`, which updates the single-instance server
+   on the same push. Update the workflow paths in `scripts/tests/test_deploy_sanity_gate.py` and
+   `scripts/tests/test_contabo_host_key_workflows.py` in the same change.
 
 If `DEPLOY_ROOT` was deployed with `deploy/caddy/deploy.sh`, the first blue-green
 deploy converts it: it stops the single `wave` container, moves its indexes and

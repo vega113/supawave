@@ -5,9 +5,9 @@ from scripts.tests.deploy_harness import find_bash, run_deploy_script
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEPLOY_SCRIPT = REPO_ROOT / "deploy" / "caddy" / "deploy.sh"
+DEPLOY_SCRIPT = REPO_ROOT / "deploy" / "blue-green" / "deploy.sh"
 CONTABO_DEPLOY_SCRIPT = REPO_ROOT / "deploy" / "contabo" / "deploy.sh"
-DEPLOY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "deploy-contabo.yml"
+DEPLOY_WORKFLOW = REPO_ROOT / "deploy" / "blue-green" / "workflows" / "deploy-contabo.yml"
 
 
 class DeploySanityGateTest(unittest.TestCase):
@@ -38,7 +38,7 @@ class DeploySanityGateTest(unittest.TestCase):
   def test_deploy_fails_when_sanity_credentials_are_missing(self):
     bash_path = find_bash()
     if bash_path is None:
-      self.skipTest("requires bash >= 4 to execute deploy/caddy/deploy.sh")
+      self.skipTest("requires bash >= 4 to execute deploy/blue-green/deploy.sh")
 
     result = run_deploy_script(
         REPO_ROOT,
@@ -96,7 +96,7 @@ esac
   def test_deploy_sanity_retries_transient_apk_failures(self):
     bash_path = find_bash()
     if bash_path is None:
-      self.skipTest("requires bash >= 4 to execute deploy/caddy/deploy.sh")
+      self.skipTest("requires bash >= 4 to execute deploy/blue-green/deploy.sh")
 
     result = run_deploy_script(
         REPO_ROOT,

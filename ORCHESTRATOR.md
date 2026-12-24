@@ -72,11 +72,10 @@ Important packaging fact:
   `/webclient/webclient.nocache.js` will be missing
 
 Key deploy files:
-- `.github/workflows/deploy-contabo.yml`
-- `deploy/contabo/compose.yml`
-- `deploy/contabo/Caddyfile`
-- `deploy/contabo/application.conf`
-- `deploy/contabo/deploy.sh`
+- `docs/deployment/contabo.md` (how production is updated, by hand)
+- `.github/workflows/publish-image.yml` (builds the image, does not deploy)
+- `deploy/caddy/` (single instance)
+- `deploy/blue-green/` (inactive two-slot setup, kept to be restorable)
 
 Key runtime files:
 - `wave/src/jakarta-overrides/java/org/waveprotocol/box/server/ServerMain.java`
@@ -247,8 +246,8 @@ Practical note:
    `docs/superpowers/plans/2026-03-18-agent-orchestration-plan.md`.
 3. Check open PRs:
    - `gh pr list --repo vega113/supawave --state open`
-4. Check live deploy status:
-   - `gh run list --repo vega113/supawave --workflow deploy-contabo.yml --limit 5`
+4. Merging does not deploy. For production updates see
+   `docs/deployment/contabo.md`.
 5. If touching production deploy behavior, verify live endpoints first:
    - `https://supawave.ai/`
    - `https://supawave.ai/webclient/webclient.nocache.js`

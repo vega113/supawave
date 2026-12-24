@@ -24,7 +24,7 @@ Backups and snapshots are stored under `/var/backups/wave-supawave` (override wi
 
 ## CI Integration
 
-The GitHub Actions workflow `.github/workflows/deploy-contabo.yml` now uploads this directory with each deploy and runs `provision.sh` on the host (guarded to the `deploy` action). Manual runs remain supported for iterative validation or rollback.
+None at present. These values are for the former 94 GiB host; do not run `provision.sh` on the current small server (it creates a 32 GiB swap file). The archived blue-green workflow in `deploy/blue-green/workflows/deploy-contabo.yml` runs it on each deploy.
 
 ## Quick Start
 

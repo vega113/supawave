@@ -20,7 +20,7 @@ Do not use automatic startup migrations for:
 
 - destructive cleanup or field removal
 - repairs that need operator review
-- changes that are unsafe during `N`/`N-1` blue-green overlap
+- changes that are unsafe for version `N-1`, which a rollback starts again on the migrated database
 - data rewrites that older code cannot tolerate
 
 Those changes need a manual runbook or a one-off repair tool instead.
@@ -30,7 +30,7 @@ Those changes need a manual runbook or a one-off repair tool instead.
 Automatic Mongo migrations must be:
 
 - idempotent on empty and already-upgraded databases
-- safe while `N` and `N-1` run concurrently
+- safe for `N-1` to run on afterwards, and alongside `N` if blue-green returns
 - additive or otherwise overlap-safe
 - logged and observable during startup
 

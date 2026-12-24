@@ -37,8 +37,8 @@ later report can show whether they entered the window:
   than PR rows. Justification:
   - `.github/workflows/build.yml` triggers on `push`, `pull_request`,
     `release`, and `workflow_dispatch`
-  - `.github/workflows/deploy-contabo.yml` triggers on `push` to `main` and
-    `workflow_dispatch`
+  - `deploy-contabo.yml` triggered on `push` to `main` and `workflow_dispatch`
+    until December 2026 (now inactive in `deploy/blue-green/workflows/`)
 - closed-but-unmerged `main` PRs, because they are not completed throughput
 
 A single `gh pr list` export cannot capture direct-push events; the runbook

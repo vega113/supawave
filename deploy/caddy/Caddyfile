@@ -17,7 +17,9 @@
 
 {$CANONICAL_HOST} {
   encode zstd gzip
-  import /etc/caddy/upstream.caddy
+  reverse_proxy wave:9898 {
+    lb_try_duration 5s
+  }
 }
 
 {$ROOT_HOST} {

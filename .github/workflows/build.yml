@@ -64,21 +64,25 @@ jobs:
         run: |
           bash -n scripts/deployment/bootstrap-linux-host.sh
           bash -n deploy/caddy/deploy.sh
+          bash -n deploy/blue-green/deploy.sh
           bash scripts/ci-validate-deploy-healthcheck.sh
           python3 -m unittest scripts.tests.test_doc_guardrails -v
+          python3 -m unittest scripts.tests.test_single_instance_deploy -v
           python3 -m unittest scripts.tests.test_deploy_sanity_gate -v
           python3 -m unittest scripts.tests.test_contabo_host_key_workflows -v
           python3 -m unittest scripts.tests.test_send_resend_email -v
           python3 -m unittest scripts.tests.test_deploy_overlap_safety -v
           python3 -m unittest scripts.tests.test_repair_corrupted_waves -v
+          export WAVE_IMAGE=ghcr.io/example/wave:test \
           WAVE_IMAGE_BLUE=ghcr.io/example/wave:test \
           DEPLOY_ROOT=/tmp/supawave \
           CANONICAL_HOST=wave.example.test \
           ROOT_HOST=example.test \
           WWW_HOST=www.example.test \
           RESEND_API_KEY=test-dummy \
-          WAVE_EMAIL_FROM=test-dummy \
+          WAVE_EMAIL_FROM=test-dummy
           docker compose -f deploy/caddy/compose.yml config >/tmp/caddy-compose.out
+          docker compose -f deploy/blue-green/compose.yml config >/tmp/blue-green-compose.out
 
       - name: Compile PST and Wave
         run: |

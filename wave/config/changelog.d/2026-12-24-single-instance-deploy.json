@@ -1,0 +1,16 @@
+{
+  "releaseId": "2026-12-24-single-instance-deploy",
+  "version": "unreleased",
+  "date": "2026-12-24",
+  "title": "Simpler deployment on one server",
+  "summary": "SupaWave is now deployed as a single instance and is updated by hand.",
+  "sections": [
+    {
+      "type": "feature",
+      "items": [
+        "Merging a change no longer deploys it; updates may take the site down for a minute or two.",
+        "The previous two-slot deployment without downtime is kept inactive so it can be restored."
+      ]
+    }
+  ]
+}

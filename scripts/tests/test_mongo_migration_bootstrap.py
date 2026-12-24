@@ -7,7 +7,7 @@ from scripts.tests.deploy_harness import find_bash, run_deploy_script
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEPLOY_SCRIPT = REPO_ROOT / "deploy" / "caddy" / "deploy.sh"
+DEPLOY_SCRIPT = REPO_ROOT / "deploy" / "blue-green" / "deploy.sh"
 
 
 class MongoMigrationBootstrapTest(unittest.TestCase):
@@ -286,7 +286,7 @@ core {
   ) -> subprocess.CompletedProcess[str]:
     bash_path = find_bash()
     if bash_path is None:
-      self.skipTest("requires bash >= 4 to execute deploy/caddy/deploy.sh")
+      self.skipTest("requires bash >= 4 to execute deploy/blue-green/deploy.sh")
 
     full_log_output = full_log_output if full_log_output is not None else log_output
 

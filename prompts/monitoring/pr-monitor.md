@@ -82,10 +82,9 @@ Check all monitored repos for open issues. Spawn background agents to fix action
 
 ## Integration Safeguards
 
-### Deploy-broken gate
-- Before merging ANY PR, check if the latest deploy succeeded: `gh run list -R repo --workflow="deploy-contabo.yml" --limit 1 --json conclusion`
-- If deploys are failing, STOP merging new feature PRs. Only merge PRs that fix the deploy issue.
-- This prevents piling up untested changes on a broken deploy pipeline.
+### Broken-main gate
+- Merging does not deploy. Before merging ANY PR, check that the latest build on main succeeded: `gh run list -R repo --workflow="build.yml" --branch main --limit 1 --json conclusion`
+- If main is failing, STOP merging new feature PRs. Only merge PRs that fix it.
 
 ### One-at-a-time merge with verification
 - Merge PRs ONE at a time, not in rapid succession
@@ -103,9 +102,9 @@ Check all monitored repos for open issues. Spawn background agents to fix action
 - Never auto-merge a PR whose base is >2 commits behind main without rebase
 
 ### Conflict detection after merge
-- After merging a PR, check if the deploy workflow succeeds before merging the next one
-- If deploy fails after a merge, investigate immediately — don't continue merging other PRs
-- Check `gh run list --workflow="deploy-contabo.yml" --limit 1` after each merge
+- After merging a PR, check that the build on main succeeds before merging the next one
+- If the build fails after a merge, investigate immediately — don't continue merging other PRs
+- Check `gh run list --workflow="build.yml" --branch main --limit 1` after each merge
 
 ### Duplicate resource detection
 - Before merging PRs that modify servlet registrations, route mappings, or Guice modules:

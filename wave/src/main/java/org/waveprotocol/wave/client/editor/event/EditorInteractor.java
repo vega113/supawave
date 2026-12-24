@@ -79,6 +79,12 @@ public interface EditorInteractor {
   boolean notifyTypingExtractor(Point<ContentNode> caret, boolean useHtmlCaret, boolean isReplace);
 
   /**
+   * Notify the typing extractor that the browser is about to change text natively.
+   * @param htmlPoint start of the change
+   */
+  void notifyTypingExtractorAt(Point<Node> htmlPoint);
+
+  /**
    * Force editor to flush.
    */
   void forceFlush();

@@ -1,0 +1,17 @@
+{
+  "releaseId": "2026-12-24-android-typing",
+  "version": "unreleased",
+  "date": "2026-12-24",
+  "title": "Reliable typing on Android",
+  "summary": "Text typed with an Android keyboard is no longer lost or repeated.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "Everything typed with an Android soft keyboard now appears in the message and is saved.",
+        "On a phone a new reply is ready for typing right away, without an extra tap.",
+        "Backspace in a new reply again deletes the last letter of a line and joins lines in the right place."
+      ]
+    }
+  ]
+}

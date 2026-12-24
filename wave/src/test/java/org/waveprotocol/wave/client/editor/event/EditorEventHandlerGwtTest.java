@@ -1261,6 +1261,11 @@ public class EditorEventHandlerGwtTest
     }
 
     @Override
+    public void notifyTypingExtractorAt(Point<Node> htmlPoint) {
+      fail("Only used where text is extracted from native input");
+    }
+
+    @Override
     public void setCaret(Point<ContentNode> caret) {
       methodCalledHelper(SET_CARET, caret);
     }

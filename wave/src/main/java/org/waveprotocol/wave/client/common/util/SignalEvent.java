@@ -21,7 +21,10 @@ package org.waveprotocol.wave.client.common.util;
 
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.dom.client.NativeEvent;
+import com.google.gwt.dom.client.Node;
 import com.google.gwt.user.client.Event;
+
+import org.waveprotocol.wave.model.document.util.Point;
 
 /**
  * Attempts to bring sanity to the incredibly complex and inconsistent world of
@@ -180,6 +183,27 @@ public interface SignalEvent {
    *         implementations return {@code ""} when there is no text payload.
    */
   String getData();
+
+  /**
+   * @return for "beforeinput" events, the kind of change about to be made, e.g.
+   *         "insertText"; {@code ""} otherwise.
+   */
+  String getInputType();
+
+  /**
+   * @return true if the browser's default action can be prevented. Changes made
+   *         by an ongoing IME composition cannot.
+   */
+  boolean isCancelable();
+
+  /**
+   * @return for "beforeinput" events, the start of the DOM range about to be
+   *         changed, or null if unknown.
+   */
+  Point<Node> getInputTargetStart();
+
+  /** @return the end of the range that starts at {@link #getInputTargetStart()}. */
+  Point<Node> getInputTargetEnd();
 
   /**
    * @return The target element of the event

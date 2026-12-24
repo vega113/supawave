@@ -21,10 +21,12 @@ package org.waveprotocol.wave.client.common.util;
 
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.dom.client.EventTarget;
+import com.google.gwt.dom.client.Node;
 import com.google.gwt.user.client.Event;
 
 import org.waveprotocol.wave.client.common.util.SignalKeyLogic.OperatingSystem;
 import org.waveprotocol.wave.client.common.util.SignalKeyLogic.UserAgentType;
+import org.waveprotocol.wave.model.document.util.Point;
 import org.waveprotocol.wave.model.util.CollectionUtils;
 import org.waveprotocol.wave.model.util.StringSet;
 
@@ -76,6 +78,10 @@ public class SignalEventImpl implements SignalEvent {
     String getType();
     String getKey();
     String getData();
+    String getInputType();
+    boolean isCancelable();
+    Point<Node> getInputTargetStart();
+    Point<Node> getInputTargetEnd();
     int getButton();
     boolean getCtrlKey();
     boolean getMetaKey();
@@ -206,7 +212,44 @@ public class SignalEventImpl implements SignalEvent {
     }-*/;
 
     public final native String getData() /*-{
+      if (this.data == null && this.inputType == 'insertReplacementText' && this.dataTransfer) {
+        // Spelling corrections in rich text carry the new text here instead.
+        return this.dataTransfer.getData('text/plain') || '';
+      }
       return this.data || '';
+    }-*/;
+
+    public final native String getInputType() /*-{
+      return this.inputType || '';
+    }-*/;
+
+    public final native boolean isCancelable() /*-{
+      return !!this.cancelable;
+    }-*/;
+
+    public final Point<Node> getInputTargetStart() {
+      return getInputTarget(true);
+    }
+
+    public final Point<Node> getInputTargetEnd() {
+      return getInputTarget(false);
+    }
+
+    private Point<Node> getInputTarget(boolean start) {
+      Node container = getTargetContainer(start);
+      return container == null
+          ? null : DomHelper.nodeOffsetToNodeletPoint(container, getTargetOffset(start));
+    }
+
+    private native Node getTargetContainer(boolean start) /*-{
+      var ranges = this.getTargetRanges ? this.getTargetRanges() : null;
+      return ranges && ranges.length
+          ? (start ? ranges[0].startContainer : ranges[0].endContainer) : null;
+    }-*/;
+
+    private native int getTargetOffset(boolean start) /*-{
+      var range = this.getTargetRanges()[0];
+      return start ? range.startOffset : range.endOffset;
     }-*/;
   }
 
@@ -357,6 +400,26 @@ public class SignalEventImpl implements SignalEvent {
   @Override
   public final String getData() {
     return nativeEvent.getData();
+  }
+
+  @Override
+  public final String getInputType() {
+    return nativeEvent.getInputType();
+  }
+
+  @Override
+  public final boolean isCancelable() {
+    return nativeEvent.isCancelable();
+  }
+
+  @Override
+  public final Point<Node> getInputTargetStart() {
+    return nativeEvent.getInputTargetStart();
+  }
+
+  @Override
+  public final Point<Node> getInputTargetEnd() {
+    return nativeEvent.getInputTargetEnd();
   }
 
   /**

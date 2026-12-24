@@ -37,6 +37,9 @@ import org.waveprotocol.wave.client.editor.content.Registries;
  * @author hearnden@google.com (David Hearnden)
  */
 public interface InteractiveDocument {
+  /** @return true if an editor is currently attached to this document. */
+  boolean isBeingEdited();
+
   /**
    * @return the document implementation.
    */

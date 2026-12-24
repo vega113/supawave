@@ -342,6 +342,18 @@ public final class QuirksConstants {
   public static final boolean MODIFIES_DOM_AND_FIRES_TEXTINPUT_AFTER_COMPOSITION =
       UserAgent.isWebkit(); // Put an upper bound on the version here when it's fixed...
 
+  /**
+   * True if the editor must let the browser apply text input to the DOM itself,
+   * and extract the result, rather than intercepting it.
+   *
+   * On Android the soft keyboard mirrors the text around the caret. Moving the
+   * selection or rewriting DOM while a word is being composed (as the IME
+   * scratch span does) desynchronises the two, after which further key strokes
+   * replace earlier ones or are lost. The keyboard may also insert, correct or
+   * delete text without any composition, and reports every key as key code 229.
+   * The "beforeinput" event is the one notification covering all these cases.
+   */
+  public static final boolean EXTRACTS_NATIVE_TEXT_INPUT = UserAgent.isAndroid();
 
   /**
    * True if the browser keeps the selection in an empty span after the

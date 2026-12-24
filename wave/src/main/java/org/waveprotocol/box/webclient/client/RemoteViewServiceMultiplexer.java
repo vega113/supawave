@@ -27,6 +27,8 @@ import org.waveprotocol.wave.client.events.NetworkStatusEvent.ConnectionStatus;
 import org.waveprotocol.wave.client.events.NetworkStatusEventHandler;
 import org.waveprotocol.box.common.comms.jso.ProtocolOpenRequestJsoImpl;
 import org.waveprotocol.box.common.comms.jso.ProtocolSubmitRequestJsoImpl;
+import org.waveprotocol.box.common.comms.jso.WaveletVersionJsoImpl;
+import org.waveprotocol.box.webclient.common.WaveletOperationSerializer;
 import org.waveprotocol.wave.model.id.IdFilter;
 import org.waveprotocol.wave.model.id.InvalidIdException;
 import org.waveprotocol.wave.model.id.ModernIdSerialiser;
@@ -34,8 +36,10 @@ import org.waveprotocol.wave.model.id.WaveId;
 import org.waveprotocol.wave.model.id.WaveletId;
 import org.waveprotocol.wave.model.id.WaveletName;
 import org.waveprotocol.wave.model.util.CollectionUtils;
+import org.waveprotocol.wave.model.version.HashedVersion;
 import org.waveprotocol.wave.concurrencycontrol.channel.WaveStreamChannelTracker;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -102,6 +106,11 @@ public final class RemoteViewServiceMultiplexer implements WaveWebSocketCallback
     channelTracker.clear();
   }
 
+  /** Whether requests are sent right away rather than queued until a connection. */
+  boolean isConnected() {
+    return socket.isConnected();
+  }
+
   /** Dispatches an update to the appropriate wave stream. */
   @Override
   public void onWaveletUpdate(ProtocolWaveletUpdate message) {
@@ -137,8 +146,12 @@ public final class RemoteViewServiceMultiplexer implements WaveWebSocketCallback
    *
    * @param id wave to open
    * @param stream handler to updates directed at that wave
+   * @param knownWavelets versions of wavelets from which this client can resume;
+   *        the server answers with the deltas that follow one of those versions
+   *        rather than with a snapshot
    */
-  public void open(WaveId id, IdFilter filter, WaveWebSocketCallback stream) {
+  public void open(WaveId id, IdFilter filter, WaveWebSocketCallback stream,
+      Map<WaveletId, List<HashedVersion>> knownWavelets) {
     // Prepare to receive updates for the new stream.
     registerStream(id, stream);
 
@@ -155,7 +168,21 @@ public final class RemoteViewServiceMultiplexer implements WaveWebSocketCallback
     for (WaveletId wid : filter.getIds()) {
       request.addWaveletIdPrefix(wid.getId());
     }
+    addKnownWavelets(request, knownWavelets);
     socket.open(request);
+  }
+
+  private static void addKnownWavelets(ProtocolOpenRequestJsoImpl request,
+      Map<WaveletId, List<HashedVersion>> knownWavelets) {
+    for (Map.Entry<WaveletId, List<HashedVersion>> entry : knownWavelets.entrySet()) {
+      String waveletId = ModernIdSerialiser.INSTANCE.serialiseWaveletId(entry.getKey());
+      for (HashedVersion version : entry.getValue()) {
+        WaveletVersionJsoImpl known = WaveletVersionJsoImpl.create();
+        known.setWaveletId(waveletId);
+        known.setHashedVersion(WaveletOperationSerializer.serialize(version));
+        request.addKnownWavelet(known);
+      }
+    }
   }
 
   /**
@@ -200,6 +227,7 @@ public final class RemoteViewServiceMultiplexer implements WaveWebSocketCallback
    * so that older generated JSOs without the setters remain functional.
    */
   public void open(WaveId id, IdFilter filter, WaveWebSocketCallback stream,
+                   Map<WaveletId, List<HashedVersion>> knownWavelets,
                    String viewportStartBlipId, String viewportDirection, int viewportLimit) {
     registerStream(id, stream);
     ProtocolOpenRequestJsoImpl request = ProtocolOpenRequestJsoImpl.create();
@@ -211,6 +239,7 @@ public final class RemoteViewServiceMultiplexer implements WaveWebSocketCallback
     for (WaveletId wid : filter.getIds()) {
       request.addWaveletIdPrefix(wid.getId());
     }
+    addKnownWavelets(request, knownWavelets);
     if (viewportStartBlipId != null) {
       request.setViewportStartBlipId(viewportStartBlipId);
     }

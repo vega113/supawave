@@ -160,31 +160,65 @@ async function clickDone(page: Page): Promise<void> {
   await expect(page.locator(".wave-editor-on")).toHaveCount(0);
 }
 
+/** Lets a test cut the page off from the server and restore the connection. */
+async function controlConnection(page: Page): Promise<(online: boolean) => Promise<void>> {
+  // The GWT client runs in an iframe that has a WebSocket of its own.
+  await page.addInitScript(() => {
+    const state = window as unknown as { sockets: WebSocket[]; offline: boolean };
+    const Original = window.WebSocket;
+    state.sockets = [];
+    state.offline = false;
+    window.WebSocket = class extends Original {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(state.offline ? "ws://127.0.0.1:1/" : url, protocols);
+        state.sockets.push(this);
+      }
+    };
+  });
+  return async online => {
+    for (const frame of page.frames()) {
+      await frame.evaluate(isOnline => {
+        const state = window as unknown as { sockets?: WebSocket[]; offline: boolean };
+        state.offline = !isOnline;
+        if (!isOnline) {
+          state.sockets?.forEach(socket => socket.close());
+        }
+      }, online);
+    }
+  };
+}
+
+/** Opens a new wave with one blip, and an empty reply to it that is ready for typing. */
+async function openReply(page: Page): Promise<{ editor: Locator; root: Locator; reply: Locator }> {
+  await registerAndSignIn(page, BASE_URL, freshCredentials("android"));
+  const gwt = new GwtPage(page, BASE_URL);
+  await gwt.goto("/");
+  // The search panel may be sliding out of the narrow screen, so don't aim at the button.
+  await gwt.newWaveAffordance().evaluate(button => (button as HTMLElement).click());
+  const editor = page.locator(".wave-editor-on");
+  await expect(editor).toHaveCount(1);
+  await editor.tap();
+  await page.keyboard.type("hello", { delay: 20 });
+  await expect(editor).toHaveText("hello");
+  await clickDone(page);
+
+  const blips = page.locator("[kind='b'][data-blip-id]");
+  const rootId = await blips.first().getAttribute("data-blip-id");
+  const root = page.locator(`[kind='b'][data-blip-id="${rootId}"]`);
+  const reply = page.locator(`[kind='b'][data-blip-id]:not([data-blip-id="${rootId}"])`);
+  await root.locator("[data-option='reply']").first().click({ force: true });
+  // The keyboard only stays open if the reply gets the focus without another tap.
+  await expect(editor).toHaveCount(1);
+  await expect(editor).toBeFocused();
+  return { editor, root, reply };
+}
+
 test.describe("GWT editor with an Android soft keyboard", () => {
   test.setTimeout(120_000);
 
   for (const { name, type, expected } of SCENARIOS) {
     test(`a reply keeps everything typed: ${name}`, async ({ page }) => {
-      await registerAndSignIn(page, BASE_URL, freshCredentials("android"));
-      const gwt = new GwtPage(page, BASE_URL);
-      await gwt.goto("/");
-      // The search panel may be sliding out of the narrow screen, so don't aim at the button.
-      await gwt.newWaveAffordance().evaluate(button => (button as HTMLElement).click());
-      const editor = page.locator(".wave-editor-on");
-      await expect(editor).toHaveCount(1);
-      await editor.tap();
-      await page.keyboard.type("hello", { delay: 20 });
-      await expect(editor).toHaveText("hello");
-      await clickDone(page);
-
-      const blips = page.locator("[kind='b'][data-blip-id]");
-      const rootId = await blips.first().getAttribute("data-blip-id");
-      const root = page.locator(`[kind='b'][data-blip-id="${rootId}"]`);
-      const reply = page.locator(`[kind='b'][data-blip-id]:not([data-blip-id="${rootId}"])`);
-      await root.locator("[data-option='reply']").first().click({ force: true });
-      // The keyboard only stays open if the reply gets the focus without another tap.
-      await expect(editor).toHaveCount(1);
-      await expect(editor).toBeFocused();
+      const { editor, root, reply } = await openReply(page);
 
       await type(new SoftKeyboard(await page.context().newCDPSession(page)));
       await expect(editor).toHaveText(expected);
@@ -198,4 +232,41 @@ test.describe("GWT editor with an Android soft keyboard", () => {
       await expect(documentOf(reply)).toHaveText(expected);
     });
   }
+
+  test("a reply is saved after the connection was lost and restored", async ({ page }) => {
+    const setOnline = await controlConnection(page);
+    const { editor, root, reply } = await openReply(page);
+    const keyboard = new SoftKeyboard(await page.context().newCDPSession(page));
+    const status = page.locator("#netstatus");
+    const saveState = page.locator("#unsavedStateContainer");
+
+    await keyboard.commit("one");
+    await expect(saveState).toHaveClass(/\bsaved\b/);
+    await setOnline(false);
+    await expect(status).not.toHaveClass(/\bonline\b/);
+    await keyboard.commit(" two");
+    await expect(saveState).toHaveClass(/\bsaving\b/);
+    // Long enough for a failed attempt to reconnect.
+    await page.waitForTimeout(4_000);
+
+    await setOnline(true);
+    await expect(status).toHaveClass(/\bonline\b/, { timeout: 30_000 });
+    await expect(saveState).toHaveClass(/\bsaved\b/, { timeout: 15_000 });
+    await keyboard.commit(" three");
+    await expect(editor).toHaveText("one two three");
+    await clickDone(page);
+    await expect(saveState).toHaveClass(/\bsaved\b/);
+
+    await page.reload();
+    await expect(documentOf(root)).toHaveText("hello");
+    await expect(documentOf(reply)).toHaveText("one two three");
+  });
+
+  test("a reply that fills the screen is not cut off on the left", async ({ page }) => {
+    const { reply } = await openReply(page);
+    await expect(page.locator(".slide-nav-active")).toHaveCount(1);
+    await expect
+      .poll(() => reply.evaluate(blip => blip.getBoundingClientRect().left))
+      .toBeGreaterThanOrEqual(0);
+  });
 });

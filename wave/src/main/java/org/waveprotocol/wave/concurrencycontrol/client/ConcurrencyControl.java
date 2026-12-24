@@ -134,6 +134,12 @@ public class ConcurrencyControl implements ServerConnectionListener {
   private HashedVersion endOfStartingDelta;
 
   /**
+   * Whether queued operations are held back until the server has sent all deltas
+   * up to {@link #endOfStartingDelta}.
+   */
+  private boolean waitForMissedDeltas = false;
+
+  /**
    * This is the server's path inferred by the client. It contains deltas that
    * was sent by the client and acked by server. The list is cleared when any
    * server delta is received since we can't currently recover past a server
@@ -251,6 +257,8 @@ public class ConcurrencyControl implements ServerConnectionListener {
           Recoverable.NOT_RECOVERABLE);
     }
 
+    waitForMissedDeltas = false;
+
     // Try to recover from where we were.
     // Find the point in the inferred server path to start resending pending
     // deltas to the server.
@@ -286,6 +294,7 @@ public class ConcurrencyControl implements ServerConnectionListener {
     } else {
       // All the signatures matched, that means we need to compare server operations when
       // we get them.
+      waitForMissedDeltas = true;
       logger.trace().log("All signatures in CC queue matched on reconnection to server.");
     }
     forgetAcksAfter(startSignature.getVersion());
@@ -343,6 +352,14 @@ public class ConcurrencyControl implements ServerConnectionListener {
       return;
     }
 
+    if (isCatchingUp()) {
+      // The server may have operations equal to the queued ones, e.g. when the same
+      // user has read the same blip on another device. It would answer a delta that
+      // targets an old version as a duplicate, with a version this client has passed.
+      logger.trace().log("Waiting for deltas up to ", endOfStartingDelta);
+      return;
+    }
+
     if (unacknowledged != null) {
       logger.trace().log("Unacknowledged delta, expected to be applied at version ",
           unacknowledged.getTargetVersion().getVersion());
@@ -371,6 +388,12 @@ public class ConcurrencyControl implements ServerConnectionListener {
 
     serverConnection.send(unacknowledged);
     triggerUnsavedDataListener();
+  }
+
+  /** Whether deltas that the server had when the connection opened are yet to arrive. */
+  private boolean isCatchingUp() {
+    return waitForMissedDeltas && endOfStartingDelta != null
+        && getLastSignature().getVersion() < endOfStartingDelta.getVersion();
   }
 
   /**

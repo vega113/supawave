@@ -360,7 +360,8 @@ public class WaveletDeltaChannelImpl implements MultiplexedDeltaChannel {
   /**
    * Processes the first incoming stream message, if it's a list of deltas
    *
-   * @param deltas empty delta with metadata
+   * @param deltas empty delta with metadata, optionally followed by the deltas
+   *        applied since
    * @param lastCommittedVersion committed version at connection
    * @param currentSignedVersion current wavelet version, when reconnecting at
    *        an older version
@@ -389,6 +390,12 @@ public class WaveletDeltaChannelImpl implements MultiplexedDeltaChannel {
             currentSignedVersion.getVersion() : connectVersion.getVersion());
 
     processConnect(connectVersion, lastCommittedVersion, currentSignedVersion);
+
+    // Any further deltas are those applied since the connect version.
+    if (deltas.size() > 1) {
+      processDeltas(deltas.subList(1, deltas.size()));
+      flushServerMessages();
+    }
   }
 
   /**

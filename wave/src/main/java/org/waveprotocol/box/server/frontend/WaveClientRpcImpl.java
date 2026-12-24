@@ -37,6 +37,7 @@ import org.waveprotocol.box.server.common.SnapshotSerializer;
 import org.waveprotocol.box.server.rpc.ServerRpcController;
 import org.waveprotocol.box.server.waveserver.search.SearchWaveletManager;
 import org.waveprotocol.box.server.waveserver.WaveletProvider.SubmitRequestListener;
+import org.waveprotocol.wave.federation.Proto.ProtocolWaveletDelta;
 import org.waveprotocol.wave.concurrencycontrol.channel.dto.FragmentsPayload;
 import org.waveprotocol.wave.model.document.DocumentConstants;
 import org.waveprotocol.wave.model.document.operation.AnnotationBoundaryMap;
@@ -208,10 +209,21 @@ public class WaveClientRpcImpl implements ProtocolWaveClientRpc.Interface {
               }
               builder.setWaveletName(serializedWaveletName);
 
+              TransformedWaveletDelta previous = null;
               for (TransformedWaveletDelta d : deltas) {
                 // TODO(anorth): Add delta application metadata to the result
                 // when the c/s protocol supports it.
-                builder.addAppliedDelta(CoreWaveletOperationSerializer.serialize(d));
+                ProtocolWaveletDelta serialized = CoreWaveletOperationSerializer.serialize(d);
+                if (previous != null) {
+                  // The client reads the end version of a delta from the delta after
+                  // it, and needs the hash of that version to resume the wavelet.
+                  serialized = serialized.toBuilder()
+                      .setHashedVersion(CoreWaveletOperationSerializer.serialize(
+                          previous.getResultingVersion()))
+                      .build();
+                }
+                builder.addAppliedDelta(serialized);
+                previous = d;
               }
               if (!deltas.isEmpty()) {
                 builder.setResultingVersion(CoreWaveletOperationSerializer.serialize(

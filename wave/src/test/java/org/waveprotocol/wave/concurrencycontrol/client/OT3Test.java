@@ -755,10 +755,11 @@ public class OT3Test extends TestCase {
     t.clientDoOps(1).checkClientSentOps().checkClientGotOps();
     // Reconnect
     t.reconnectToServer().checkClientSentOpen(0, 1);
-    t.serverDoOpen(1, 4).checkClientSentOps(1);
-    // Now send back ops on server, need to test comparison here.
+    // c2 is held back until the client has everything the server had on reconnection.
+    t.serverDoOpen(1, 4).checkClientSentOps();
     t.serverDoOps(1).checkClientSentOps().checkClientGotOps(1);
     t.serverDoOps(2).checkClientSentOps().checkClientGotOps(2);
+    t.serverDoOps(3).checkClientSentOps(4).checkClientGotOps(3);
 
 
     // Server ops, transformation needed at recovery and operation comparison need.
@@ -775,8 +776,8 @@ public class OT3Test extends TestCase {
     t.serverDoOpen(1, 4).checkClientSentOps();
     // Now send back ops on server, need to test comparison here.
     t.serverDoOps(1).checkClientSentOps().checkClientGotOps(1);
-    t.serverDoEchoBack(2).checkClientSentOps(3).checkClientGotOps(2);
-    t.serverDoOps(3).checkClientSentOps().checkClientGotOps(3);
+    t.serverDoEchoBack(2).checkClientSentOps().checkClientGotOps(2);
+    t.serverDoOps(3).checkClientSentOps(4).checkClientGotOps(3);
 
 
     // Server ops, transformation needed at recovery and operation comparison need.

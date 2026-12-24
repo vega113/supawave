@@ -261,6 +261,27 @@ public class WaveletDeltaChannelImplTest extends TestCase {
   }
 
   /**
+   * Tests that deltas that follow the reconnect version in the same message are
+   * delivered.
+   */
+  public void testReconnectReceivesMissedDeltas() throws ChannelException {
+    final HashedVersion known = HashedVersion.of(57, sig(1));
+    final TransformedWaveletDelta missed1 = buildServerDelta(57, 2);
+    final TransformedWaveletDelta missed2 = buildServerDelta(59, 1);
+    final List<TransformedWaveletDelta> reconnect = CollectionUtils.newArrayList();
+    reconnect.addAll(buildReconnect(57, sig(1)));
+    reconnect.add(missed1);
+    reconnect.add(missed2);
+
+    receiver.expectConnection(known, known);
+    receiver.expectCommit(50);
+    receiver.expectDelta(missed1);
+    receiver.expectDelta(missed2);
+    reconnectChannel(reconnect, 50, sig(2));
+    receiver.checkExpectationsSatisfied();
+  }
+
+  /**
    * Tests that when the client terminates the channel the receiver
    * is not notified.
    */

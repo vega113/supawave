@@ -42,6 +42,7 @@ import org.waveprotocol.wave.client.editor.content.ContentNode;
 import org.waveprotocol.wave.client.editor.content.ContentPoint;
 import org.waveprotocol.wave.client.editor.content.FocusedContentRange;
 import org.waveprotocol.wave.client.editor.content.NodeEventRouter;
+import org.waveprotocol.wave.client.editor.content.paragraph.LineRendering;
 import org.waveprotocol.wave.client.editor.event.CompositionEventHandler.CompositionListener;
 import org.waveprotocol.wave.client.scheduler.Scheduler;
 import org.waveprotocol.wave.client.scheduler.SchedulerInstance;
@@ -116,6 +117,9 @@ public final class EditorEventHandler {
       QuirksConstants.MODIFIES_DOM_AND_FIRES_TEXTINPUT_AFTER_COMPOSITION;
 
   private final boolean useCompositionEvents;
+
+  /** See {@link QuirksConstants#EXTRACTS_NATIVE_TEXT_INPUT} */
+  private final boolean extractsNativeTextInput = QuirksConstants.EXTRACTS_NATIVE_TEXT_INPUT;
 
   /**
    * Sets whether we use whitelisting or blacklisting to potentially cancel
@@ -246,6 +250,20 @@ public final class EditorEventHandler {
           .add("isComp", event.isCompositionEvent())
           .add("isMut", event.isMutationEvent())
           .emit();
+    }
+
+    if (BrowserEvents.BEFOREINPUT.equals(event.getType())) {
+      invalidateSelection();
+      return extractsNativeTextInput && handleBeforeInput(event);
+    }
+    if (extractsNativeTextInput && event.isCompositionEvent()) {
+      // Covered by beforeinput. Nothing here may flush: these events also arrive between
+      // beforeinput and the DOM change it announced.
+      selectionAffinityMaybeChanged = false;
+      if (BrowserEvents.COMPOSITIONSTART.equals(event.getType())) {
+        handleNativeCompositionStart(event);
+      }
+      return false;
     }
 
     // TODO(danilatos): IE IME keycode thingy!!
@@ -780,7 +798,9 @@ public final class EditorEventHandler {
     // conflict with the IME composition flow and cause character loss on
     // mobile browsers (Android Chrome) where every soft keyboard key
     // produces keyCode 229.
-    if (event.isImeKeyEvent() && useCompositionEvents) {
+    //
+    // Where native text input is extracted, beforeinput follows instead.
+    if (event.isImeKeyEvent() && (useCompositionEvents || extractsNativeTextInput)) {
       return false;
     }
 
@@ -824,6 +844,126 @@ public final class EditorEventHandler {
       editorInteractor.rebiasSelection(CursorDirection.FROM_LEFT);
       return true;
     }
+  }
+
+  /**
+   * Handles the announcement of a native change to the editable content.
+   *
+   * Changes within a text run are left to the browser, so that the soft keyboard's
+   * view of the text stays correct, and extracted from the DOM afterwards. Changes to
+   * the document structure are never left to the browser.
+   *
+   * @return true if the native change should be cancelled
+   */
+  private boolean handleBeforeInput(EditorEvent event) throws SelectionLostException {
+    String inputType = event.getInputType();
+    boolean isInsertText = "insertText".equals(inputType)
+        || "insertReplacementText".equals(inputType)
+        || "insertCompositionText".equals(inputType)
+        || "insertFromComposition".equals(inputType);
+    boolean isDelete = inputType.startsWith("delete");
+
+    if (event.isCancelable()) {
+      if ("insertParagraph".equals(inputType) || "insertLineBreak".equals(inputType)) {
+        refreshEditorWithCaret(event);
+        Point<ContentNode> caret = cachedSelection.isCollapsed()
+            ? cachedSelection.getFocus() : deleteCachedSelectionRangeAndInvalidate(true);
+        event.setCaret(ContentPoint.fromPoint(caret));
+        editorInteractor.checkpoint(new FocusedContentRange(caret));
+        router.handleEnter(caret.getContainer(), event);
+        editorInteractor.rebiasSelection(CursorDirection.FROM_LEFT);
+        return true;
+      }
+      if (!isInsertText && !isDelete) {
+        // Undo, redo, formatting and so on would bypass the document model.
+        return true;
+      }
+
+      FocusedPointRange<Node> htmlSelection = editorInteractor.getHtmlSelection();
+      if (htmlSelection != null && !htmlSelection.isCollapsed()) {
+        refreshEditorWithCaret(event);
+        Point<ContentNode> caret = deleteCachedSelectionRangeAndInvalidate(isInsertText);
+        if (isInsertText) {
+          caret = editorInteractor.insertText(caret, event.getData(), true);
+          setCaret(editorInteractor.normalizePoint(caret));
+          editorInteractor.rebiasSelection(CursorDirection.FROM_LEFT);
+        }
+        return true;
+      }
+
+      if (isDelete && !isWithinTextNode(event.getInputTargetStart(), htmlSelection)) {
+        // The deletion reaches out of the current text run, e.g. joins two lines.
+        refreshEditorWithCaret(event);
+        ContentNode node = cachedSelection.getFocus().getContainer();
+        editorInteractor.checkpoint(new FocusedContentRange(cachedSelection.getFocus()));
+        if (inputType.endsWith("Forward")) {
+          editorInteractor.rebiasSelection(CursorDirection.FROM_LEFT);
+          return router.handleDelete(node, event);
+        } else {
+          editorInteractor.rebiasSelection(CursorDirection.FROM_RIGHT);
+          return router.handleBackspace(node, event);
+        }
+      }
+    }
+
+    extractNativeTextChange(event);
+    return false;
+  }
+
+  private static boolean isWithinTextNode(Point<Node> start, FocusedPointRange<Node> selection) {
+    return start != null && selection != null && start.isInTextNode()
+        && selection.getFocus().isInTextNode()
+        && start.getContainer() == selection.getFocus().getContainer();
+  }
+
+  /** Schedules extraction of the text change that the browser is about to make. */
+  private void extractNativeTextChange(EditorEvent event) {
+    selectionAffinityMaybeChanged = false;
+    if (!editorInteractor.isTyping()) {
+      // First change since the last flush, so html and content agree and the
+      // content caret can be used to set up the annotations of the new text.
+      FocusedContentRange selection = editorInteractor.getSelectionPoints();
+      if (selection != null && selection.isCollapsed()) {
+        editorInteractor.notifyTypingExtractor(selection.getFocus(), false, false);
+      } else {
+        editorInteractor.notifyTypingExtractor(null, true, false);
+      }
+    } else {
+      editorInteractor.notifyTypingExtractor(null, true, false);
+    }
+
+    // Autocorrect and composition updates replace text before the caret. The extractor
+    // needs to know how far back the change reaches.
+    Point<Node> start = event.getInputTargetStart();
+    if (start != null && start.isInTextNode()) {
+      editorInteractor.notifyTypingExtractorAt(start);
+    }
+  }
+
+  /**
+   * Removes a selection spanning several lines before a composition replaces it, because
+   * the browser would otherwise merge the lines itself, and that can't be cancelled.
+   */
+  private void handleNativeCompositionStart(EditorEvent event) throws SelectionLostException {
+    FocusedPointRange<Node> htmlSelection = editorInteractor.getHtmlSelection();
+    if (htmlSelection == null || htmlSelection.isCollapsed()) {
+      return;
+    }
+    refreshEditorWithCaret(event);
+    // A selection within one line may just be the word that the keyboard is about to
+    // compose, so it has to be left alone.
+    if (enclosingParagraph(cachedSelection.getAnchor())
+        != enclosingParagraph(cachedSelection.getFocus())) {
+      deleteCachedSelectionRangeAndInvalidate(true);
+    }
+  }
+
+  private static ContentElement enclosingParagraph(Point<ContentNode> point) {
+    ContentNode node = point.getContainer();
+    while (node != null && !LineRendering.isLocalParagraph(node)) {
+      node = node.getParentElement();
+    }
+    return node == null ? null : node.asElement();
   }
 
   private boolean handleEventsManuallyOnNode(EditorEvent event, Point<ContentNode> caret)

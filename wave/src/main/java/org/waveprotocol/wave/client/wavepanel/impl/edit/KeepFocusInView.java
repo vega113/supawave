@@ -90,8 +90,12 @@ public final class KeepFocusInView implements EditorUpdateListener, EditSession.
 
   @Override
   public void onSessionStart(Editor editor, BlipView blipUi) {
-    if (collapser != null) {
-      collapser.maybeFocusThreadForEditing(blipUi, waveUi.getContents());
+    if (collapser != null
+        && collapser.maybeFocusThreadForEditing(blipUi, waveUi.getContents())) {
+      // Entering the thread moves its element and focuses its first blip, so the editor
+      // has lost the focus it was given. Without it, typing goes nowhere until the user
+      // taps the editor, and phones close the keyboard.
+      editor.focus(false);
     }
     notifyMobileEditSession(true);
     viewport = hackExtractScrollElement(waveUi.getContents());

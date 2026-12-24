@@ -21,6 +21,9 @@ package org.waveprotocol.wave.client.common.util;
 
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.dom.client.EventTarget;
+import com.google.gwt.dom.client.Node;
+
+import org.waveprotocol.wave.model.document.util.Point;
 
 import java.util.EnumSet;
 
@@ -107,6 +110,21 @@ public class FakeSignalEvent extends SignalEventImpl {
     @Override
     public String getData() {
       return data == null ? "" : data;
+    }
+
+    @Override
+    public String getInputType() {
+      return "";
+    }
+
+    @Override
+    public boolean isCancelable() {
+      return true;
+    }
+
+    @Override
+    public Point<Node> getInputTargetStart() {
+      return null;
     }
 
     @Override

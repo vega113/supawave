@@ -52,6 +52,16 @@ public class BrowserEvents {
   public static final String TEXTINPUT = "textInput";
 
   /**
+   * Fired synchronously before the browser changes editable content, whatever
+   * the source of the change (key, IME composition, autocorrect, deletion).
+   *
+   * Not part of {@link #HANDLED_EVENTS}: it is only listened to where the editor
+   * lets the browser apply text input natively, see
+   * {@link org.waveprotocol.wave.client.common.util.QuirksConstants#EXTRACTS_NATIVE_TEXT_INPUT}.
+   */
+  public static final String BEFOREINPUT = "beforeinput";
+
+  /**
    * Array of events the editor listens for
    */
   public static final String[] HANDLED_EVENTS = new String[] {

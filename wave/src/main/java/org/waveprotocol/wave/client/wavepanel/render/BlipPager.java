@@ -164,6 +164,13 @@ public final class BlipPager implements PagingHandler {
         return;
       }
       InteractiveDocument doc = docProvider.docOf(blip);
+      if (doc != null && doc.isBeingEdited()) {
+        // A new blip is still queued for rendering when its editor opens. Rendering it
+        // again would take the editor out of the page, losing the focus (and on phones
+        // the keyboard with it), and detach the editor from the document.
+        blipPopulator.render(blip, metaDom);
+        return;
+      }
       Registries r = registries.get(blip);
 
       saveInlineReplies(metaDom);
@@ -187,6 +194,11 @@ public final class BlipPager implements PagingHandler {
     BlipViewImpl<BlipViewDomImpl> blipUi =
         (BlipViewImpl<BlipViewDomImpl>) viewProvider.getBlipView(blip);
     if (blipUi != null) {
+      InteractiveDocument doc = docProvider.docOf(blip);
+      if (doc != null && doc.isBeingEdited()) {
+        // Never take a blip away from under its editor, e.g. when it is scrolled out of view.
+        return;
+      }
       BlipViewDomImpl blipDom = blipUi.getIntrinsic();
       if (blipDom != null && blipDom.getElement() != null) {
         // Add placeholder visual when paging out, to keep layout stable
@@ -196,7 +208,6 @@ public final class BlipPager implements PagingHandler {
       }
       BlipMetaDomImpl metaDom =
           ((BlipMetaViewImpl<BlipMetaDomImpl>) blipUi.getMeta()).getIntrinsic();
-      InteractiveDocument doc = docProvider.docOf(blip);
 
       if (resourceCleaner != null) {
         resourceCleaner.cleanup(blip, blipDom);

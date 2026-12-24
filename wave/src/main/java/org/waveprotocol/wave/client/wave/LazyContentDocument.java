@@ -153,6 +153,11 @@ public final class LazyContentDocument extends MutableDocumentProxy<Doc.N, Doc.E
   }
 
   @Override
+  public boolean isBeingEdited() {
+    return isLoaded() && document.getDocument().getLevel() == ContentDocument.Level.EDITING;
+  }
+
+  @Override
   public void startRendering(Registries registries, LogicalPanel logicalPanel) {
     ContentDocument document;
     if (!isLoaded()) {

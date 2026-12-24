@@ -21,10 +21,12 @@ package org.waveprotocol.wave.client.common.util;
 
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.dom.client.EventTarget;
+import com.google.gwt.dom.client.Node;
 import com.google.gwt.user.client.Event;
 
 import org.waveprotocol.wave.client.common.util.SignalKeyLogic.OperatingSystem;
 import org.waveprotocol.wave.client.common.util.SignalKeyLogic.UserAgentType;
+import org.waveprotocol.wave.model.document.util.Point;
 import org.waveprotocol.wave.model.util.CollectionUtils;
 import org.waveprotocol.wave.model.util.StringSet;
 
@@ -76,6 +78,9 @@ public class SignalEventImpl implements SignalEvent {
     String getType();
     String getKey();
     String getData();
+    String getInputType();
+    boolean isCancelable();
+    Point<Node> getInputTargetStart();
     int getButton();
     boolean getCtrlKey();
     boolean getMetaKey();
@@ -207,6 +212,29 @@ public class SignalEventImpl implements SignalEvent {
 
     public final native String getData() /*-{
       return this.data || '';
+    }-*/;
+
+    public final native String getInputType() /*-{
+      return this.inputType || '';
+    }-*/;
+
+    public final native boolean isCancelable() /*-{
+      return !!this.cancelable;
+    }-*/;
+
+    public final Point<Node> getInputTargetStart() {
+      Node container = getTargetStartContainer();
+      return container == null
+          ? null : DomHelper.nodeOffsetToNodeletPoint(container, getTargetStartOffset());
+    }
+
+    private native Node getTargetStartContainer() /*-{
+      var ranges = this.getTargetRanges ? this.getTargetRanges() : null;
+      return ranges && ranges.length ? ranges[0].startContainer : null;
+    }-*/;
+
+    private native int getTargetStartOffset() /*-{
+      return this.getTargetRanges()[0].startOffset;
     }-*/;
   }
 
@@ -357,6 +385,21 @@ public class SignalEventImpl implements SignalEvent {
   @Override
   public final String getData() {
     return nativeEvent.getData();
+  }
+
+  @Override
+  public final String getInputType() {
+    return nativeEvent.getInputType();
+  }
+
+  @Override
+  public final boolean isCancelable() {
+    return nativeEvent.isCancelable();
+  }
+
+  @Override
+  public final Point<Node> getInputTargetStart() {
+    return nativeEvent.getInputTargetStart();
   }
 
   /**

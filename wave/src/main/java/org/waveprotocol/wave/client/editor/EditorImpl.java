@@ -1129,6 +1129,11 @@ public class EditorImpl extends LogicalPanel.Impl implements
     }
 
     @Override
+    public void notifyTypingExtractorAt(Point<Node> htmlPoint) {
+      EditorImpl.this.notifyTypingExtractor(htmlPoint);
+    }
+
+    @Override
     public boolean notifyTypingExtractor(Point<ContentNode> caret, boolean useHtmlCaret,
         boolean isReplace) {
       Point<Node> htmlCaret;
@@ -1434,6 +1439,10 @@ public class EditorImpl extends LogicalPanel.Impl implements
   private void registerDomEventHandling() {
     for (String event : BrowserEvents.HANDLED_EVENTS) {
       domHandlers.add(DomHelper.registerEventHandler(getDocumentHtmlElement(), event, this));
+    }
+    if (QuirksConstants.EXTRACTS_NATIVE_TEXT_INPUT) {
+      domHandlers.add(DomHelper.registerEventHandler(
+          getDocumentHtmlElement(), BrowserEvents.BEFOREINPUT, this));
     }
   }
 

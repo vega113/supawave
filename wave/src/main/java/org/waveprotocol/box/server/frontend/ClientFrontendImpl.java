@@ -20,11 +20,15 @@
 package org.waveprotocol.box.server.frontend;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ListMultimap;
+import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import com.google.wave.api.SearchResult;
 
 import org.waveprotocol.box.common.DeltaSequence;
 import org.waveprotocol.box.common.comms.WaveClientRpc;
+import org.waveprotocol.box.server.common.CoreWaveletOperationSerializer;
 import org.waveprotocol.box.server.util.WaveletDataUtil;
 import org.waveprotocol.box.server.waveserver.SearchProvider;
 import org.waveprotocol.box.server.waveserver.WaveBus;
@@ -35,6 +39,8 @@ import org.waveprotocol.box.server.waveserver.search.SearchWaveletSnapshotPublis
 import org.waveprotocol.wave.federation.Proto.ProtocolWaveletDelta;
 import org.waveprotocol.wave.model.id.IdFilter;
 import org.waveprotocol.wave.model.id.IdUtil;
+import org.waveprotocol.wave.model.id.InvalidIdException;
+import org.waveprotocol.wave.model.id.ModernIdSerialiser;
 import org.waveprotocol.wave.model.id.WaveId;
 import org.waveprotocol.wave.model.id.WaveletId;
 import org.waveprotocol.wave.model.id.WaveletName;
@@ -48,6 +54,9 @@ import org.waveprotocol.wave.model.wave.data.ReadableWaveletData;
 import org.waveprotocol.wave.util.logging.Log;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -135,11 +144,6 @@ public class ClientFrontendImpl implements ClientFrontend, WaveBus.Subscriber {
       return;
     }
 
-    if (!knownWavelets.isEmpty()) {
-      openListener.onFailure("Known wavelets not supported");
-      return;
-    }
-
     try {
       waveletInfo.initialiseWave(waveId);
     } catch (WaveServerException e) {
@@ -166,6 +170,7 @@ public class ClientFrontendImpl implements ClientFrontend, WaveBus.Subscriber {
       return;
     }
 
+    ListMultimap<WaveletId, HashedVersion> knownVersions = parseKnownWavelets(knownWavelets);
     Set<WaveletId> waveletIds;
     try {
       waveletIds = waveletInfo.visibleWaveletsFor(subscription, loggedInUser);
@@ -182,14 +187,10 @@ public class ClientFrontendImpl implements ClientFrontend, WaveBus.Subscriber {
       waveletInfo.notifyAddedImplcitParticipant(waveletName, loggedInUser);
       // The WaveletName by which the waveletProvider knows the relevant deltas
 
-      // TODO(anorth): if the client provides known wavelets, calculate
-      // where to start sending deltas from.
-
       CommittedWaveletSnapshot snapshotToSend;
 
-      // Send a snapshot of the current state.
-      // TODO(anorth): calculate resync point if the client already knows
-      // a snapshot.
+      // Send a snapshot of the current state, or only what follows the state that
+      // the client already knows.
       try {
         snapshotToSend = waveletProvider.getSnapshot(waveletName);
       } catch (WaveServerException e) {
@@ -203,7 +204,14 @@ public class ClientFrontendImpl implements ClientFrontend, WaveBus.Subscriber {
       }
 
       LOG.fine("snapshot in response is: " + (snapshotToSend != null));
-      if (snapshotToSend == null) {
+      List<TransformedWaveletDelta> missedDeltas = snapshotToSend == null ? null
+          : deltasSinceKnownVersion(
+              waveletName, snapshotToSend, knownVersions.get(waveletId), loggedInUser);
+      if (missedDeltas != null) {
+        // The client has this wavelet already, resume it.
+        openListener.onUpdate(waveletName, null, missedDeltas, snapshotToSend.committedVersion,
+            null, channelId);
+      } else if (snapshotToSend == null) {
         // Signal channel establishment for a visible wavelet that has no snapshot yet.
         openListener.onUpdate(waveletName, snapshotToSend, DeltaSequence.empty(), null, null,
             channelId);
@@ -222,6 +230,65 @@ public class ClientFrontendImpl implements ClientFrontend, WaveBus.Subscriber {
     }
     LOG.fine("sending marker for " + dummyWaveletName);
     openListener.onUpdate(dummyWaveletName, null, DeltaSequence.empty(), null, true, null);
+  }
+
+  private static ListMultimap<WaveletId, HashedVersion> parseKnownWavelets(
+      Collection<WaveClientRpc.WaveletVersion> knownWavelets) {
+    ListMultimap<WaveletId, HashedVersion> versions = ArrayListMultimap.create();
+    for (WaveClientRpc.WaveletVersion known : knownWavelets) {
+      try {
+        versions.put(ModernIdSerialiser.INSTANCE.deserialiseWaveletId(known.getWaveletId()),
+            CoreWaveletOperationSerializer.deserialize(known.getHashedVersion()));
+      } catch (InvalidIdException e) {
+        LOG.warning("Ignoring known wavelet with an invalid id", e);
+      }
+    }
+    return versions;
+  }
+
+  /**
+   * Finds the deltas with which a client can resume a wavelet after a reconnect.
+   *
+   * @param snapshot current state of the wavelet
+   * @param knownVersions versions from which the client can resume
+   * @return an empty delta at the latest known version that is in the wavelet's
+   *         history, followed by all deltas from that version up to the snapshot;
+   *         or null if the client has to load the snapshot
+   */
+  @Nullable
+  private List<TransformedWaveletDelta> deltasSinceKnownVersion(WaveletName waveletName,
+      CommittedWaveletSnapshot snapshot, List<HashedVersion> knownVersions,
+      ParticipantId loggedInUser) {
+    HashedVersion current = snapshot.snapshot.getHashedVersion();
+    List<HashedVersion> latestFirst = Lists.newArrayList(knownVersions);
+    latestFirst.sort(Comparator.comparingLong(HashedVersion::getVersion).reversed());
+    for (HashedVersion known : latestFirst) {
+      if (known.getVersion() > current.getVersion()) {
+        // The server has lost this version, e.g. it stopped before saving it.
+        continue;
+      }
+      List<TransformedWaveletDelta> deltas = Lists.newArrayList();
+      deltas.add(new TransformedWaveletDelta(loggedInUser, known,
+          snapshot.snapshot.getLastModifiedTime(), Collections.<WaveletOperation>emptyList()));
+      if (known.equals(current)) {
+        return deltas;
+      }
+      try {
+        waveletProvider.getHistory(waveletName, known, current, delta -> {
+          deltas.add(delta);
+          return true;
+        });
+        return deltas;
+      } catch (WaveServerException e) {
+        LOG.info("Can not resume " + waveletName + " from version " + known.getVersion() + ": "
+            + e.getMessage());
+      }
+    }
+    if (!knownVersions.isEmpty()) {
+      LOG.warning("Client of " + loggedInUser + " can not resume " + waveletName
+          + ", sending a snapshot");
+    }
+    return null;
   }
 
   private boolean bootstrapSearchSubscription(ParticipantId loggedInUser, String searchQuery,

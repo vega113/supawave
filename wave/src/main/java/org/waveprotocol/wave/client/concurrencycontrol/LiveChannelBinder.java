@@ -20,6 +20,7 @@
 package org.waveprotocol.wave.client.concurrencycontrol;
 
 import org.waveprotocol.wave.model.util.Preconditions;
+import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.user.client.Command;
 
 import org.waveprotocol.wave.client.wave.WaveDocuments;
@@ -34,6 +35,7 @@ import org.waveprotocol.wave.model.id.ModernIdSerialiser;
 import org.waveprotocol.wave.model.id.WaveletId;
 import org.waveprotocol.wave.model.util.CollectionUtils;
 import org.waveprotocol.wave.model.util.StringMap;
+import org.waveprotocol.wave.model.util.StringSet;
 import org.waveprotocol.wave.model.wave.ObservableWavelet;
 import org.waveprotocol.wave.model.wave.WaveViewListener;
 import org.waveprotocol.wave.model.wave.data.ObservableWaveletData;
@@ -64,6 +66,9 @@ public final class LiveChannelBinder
    * Accessibility)}, and depleted by {@link #connect(String)}.
    */
   private final StringMap<OperationChannel> channels = CollectionUtils.createStringMap();
+
+  /** Wavelets whose operation channel was removed after it had been bound. */
+  private final StringSet replacedChannels = CollectionUtils.createStringSet();
 
   //
   // The binding flow is not completely trivial, because it has to work with
@@ -137,7 +142,22 @@ public final class LiveChannelBinder
 
   @Override
   public void onFailed(CorruptionDetail detail) {
-    throw new RuntimeException(detail);
+    fail(new RuntimeException(detail));
+  }
+
+  /**
+   * Reports that this wave can no longer be saved. The error is thrown outside
+   * the current call, so that it reaches the client's global error handler. Code
+   * that dispatches server messages would treat it as a connection problem and
+   * reconnect, leaving an open wave that silently drops edits.
+   */
+  private void fail(final RuntimeException error) {
+    Scheduler.get().scheduleDeferred(new Scheduler.ScheduledCommand() {
+      @Override
+      public void execute() {
+        throw error;
+      }
+    });
   }
 
   @Override
@@ -168,6 +188,13 @@ public final class LiveChannelBinder
     WaveletId wid = snapshot.getWaveletId();
     String id = ModernIdSerialiser.INSTANCE.serialiseWaveletId(wid);
 
+    if (replacedChannels.contains(id)) {
+      // The server could not resume the wavelet and sent a new snapshot. A live
+      // wavelet can not be bound to a second channel.
+      fail(new RuntimeException("Wavelet " + id + " can not be resumed, reload is needed"));
+      return;
+    }
+
     Preconditions.checkState(!channels.containsKey(id), "!channels.containsKey(id)");
     channels.put(id, channel);
 
@@ -186,7 +213,7 @@ public final class LiveChannelBinder
 
   @Override
   public void onOperationChannelRemoved(OperationChannel channel, WaveletId waveletId) {
-    // TODO
+    replacedChannels.add(ModernIdSerialiser.INSTANCE.serialiseWaveletId(waveletId));
   }
 
   private void connect(String id) {

@@ -43,6 +43,7 @@ import org.waveprotocol.wave.communication.json.JsonException;
 import org.waveprotocol.wave.model.util.CollectionUtils;
 import org.waveprotocol.wave.model.util.IntMap;
 
+import java.util.Map;
 import java.util.Queue;
 import org.waveprotocol.box.stat.Timer;
 import org.waveprotocol.box.stat.Timing;
@@ -60,6 +61,8 @@ public class WaveWebSocketClient implements WaveSocket.WaveSocketCallback {
 
   /** Maximum delay between reconnection attempts (30 seconds). */
   private static final int RECONNECT_MAX_MS = 30000;
+  /** How long the server may stay silent while a submit waits for a response. */
+  private static final int RESPONSE_TIMEOUT_MS = 20000;
 
   /**
    * Envelope for delivering arbitrary messages. Each envelope has a sequence
@@ -121,7 +124,13 @@ public class WaveWebSocketClient implements WaveSocket.WaveSocketCallback {
   private WaveWebSocketCallback callback;
   private int sequenceNo;
 
+  /** Runs while submits wait for a response; null otherwise. */
+  private com.google.gwt.user.client.Timer responseTimer;
+
   private final Queue<JsonMessage> messages = CollectionUtils.createQueue();
+
+  /** Open requests among {@link #messages}, by wave id. */
+  private final Map<String, JsonMessage> queuedOpens = CollectionUtils.newHashMap();
 
   private boolean connectedAtLeastOnce = false;
   private long connectTry = 0;
@@ -193,6 +202,7 @@ public class WaveWebSocketClient implements WaveSocket.WaveSocketCallback {
     while (!messages.isEmpty() && connected == ConnectState.CONNECTED) {
       send(messages.poll());
     }
+    queuedOpens.clear();
 
     ConnectionStatus status = wasReconnection
         ? ConnectionStatus.RECONNECTED : ConnectionStatus.CONNECTED;
@@ -202,6 +212,10 @@ public class WaveWebSocketClient implements WaveSocket.WaveSocketCallback {
   @Override
   public void onDisconnect() {
     connected = ConnectState.DISCONNECTED;
+    // The responses were lost with the connection. Reopened waves find out what
+    // the server has applied and submit the rest again.
+    submitRequestCallbacks.clear();
+    cancelResponseTimer();
     ClientEvents.get().fireEvent(new NetworkStatusEvent(ConnectionStatus.DISCONNECTED));
     cancelReconnectTimer();
     // Create a fresh socket for the next reconnect attempt since browsers
@@ -247,6 +261,10 @@ public class WaveWebSocketClient implements WaveSocket.WaveSocketCallback {
   @Override
   public void onMessage(final String message) {
     LOG.info("received JSON message " + message);
+    if (responseTimer != null) {
+      // The connection is alive, wait for the full time again.
+      startResponseTimer();
+    }
     Timer timer = Timing.start("deserialize message");
     MessageWrapper wrapper;
     try {
@@ -267,6 +285,9 @@ public class WaveWebSocketClient implements WaveSocket.WaveSocketCallback {
       SubmitResponseCallback callback = submitRequestCallbacks.get(seqno);
       if (callback != null) {
         submitRequestCallbacks.remove(seqno);
+        if (submitRequestCallbacks.isEmpty()) {
+          cancelResponseTimer();
+        }
         callback.run(wrapper.<ProtocolSubmitResponseJsoImpl>getPayload());
       }
     }
@@ -276,10 +297,60 @@ public class WaveWebSocketClient implements WaveSocket.WaveSocketCallback {
     int submitId = sequenceNo++;
     submitRequestCallbacks.put(submitId, callback);
     send(MessageWrapper.create(submitId, "ProtocolSubmitRequest", message));
+    if (responseTimer == null) {
+      startResponseTimer();
+    }
+  }
+
+  /**
+   * Watches for a connection that is dead although the browser still reports it
+   * as open, e.g. because a phone has slept or changed networks.
+   */
+  private void startResponseTimer() {
+    cancelResponseTimer();
+    responseTimer = new com.google.gwt.user.client.Timer() {
+      @Override
+      public void run() {
+        onResponseTimeout();
+      }
+    };
+    responseTimer.schedule(RESPONSE_TIMEOUT_MS);
+  }
+
+  private void cancelResponseTimer() {
+    if (responseTimer != null) {
+      responseTimer.cancel();
+      responseTimer = null;
+    }
+  }
+
+  void onResponseTimeout() {
+    responseTimer = null;
+    if (connected == ConnectState.CONNECTED && !submitRequestCallbacks.isEmpty()) {
+      LOG.info("No response to a submit in " + RESPONSE_TIMEOUT_MS + "ms, reconnecting");
+      WaveSocket deadSocket = socket;
+      // Do not wait for the close event, which can take a minute on a dead
+      // connection. This replaces the socket, so the late event is ignored.
+      onDisconnect();
+      deadSocket.disconnect();
+    }
   }
 
   public void open(ProtocolOpenRequestJsoImpl message) {
-    send(MessageWrapper.create(sequenceNo++, "ProtocolOpenRequest", message));
+    JsonMessage request = MessageWrapper.create(sequenceNo++, "ProtocolOpenRequest", message);
+    if (connected != ConnectState.CONNECTED) {
+      // Only the latest request for a wave has a stream waiting for the answer.
+      JsonMessage superseded = queuedOpens.put(message.getWaveId(), request);
+      if (superseded != null) {
+        messages.remove(superseded);
+      }
+    }
+    send(request);
+  }
+
+  /** Whether messages are sent right away rather than queued. */
+  public boolean isConnected() {
+    return connected == ConnectState.CONNECTED;
   }
 
   private void send(JsonMessage message) {

@@ -43,6 +43,7 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.waveprotocol.box.common.DeltaSequence;
 import org.waveprotocol.box.common.ExceptionalIterator;
+import org.waveprotocol.box.common.Receiver;
 import org.waveprotocol.box.common.comms.WaveClientRpc.WaveletVersion;
 import org.waveprotocol.box.server.common.CoreWaveletOperationSerializer;
 import org.waveprotocol.box.server.frontend.ClientFrontend.OpenListener;
@@ -61,6 +62,7 @@ import org.waveprotocol.wave.model.id.IdFilter;
 import org.waveprotocol.wave.model.id.IdFilters;
 import org.waveprotocol.wave.model.id.IdURIEncoderDecoder;
 import org.waveprotocol.wave.model.id.IdUtil;
+import org.waveprotocol.wave.model.id.ModernIdSerialiser;
 import org.waveprotocol.wave.model.id.WaveId;
 import org.waveprotocol.wave.model.id.WaveletId;
 import org.waveprotocol.wave.model.id.WaveletName;
@@ -76,10 +78,13 @@ import org.waveprotocol.wave.model.wave.data.ReadableWaveletData;
 import org.waveprotocol.wave.model.wave.data.WaveletData;
 import org.waveprotocol.wave.util.escapers.jvm.JavaUrlCodec;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Tests for {@link ClientFrontendImpl}.
@@ -217,6 +222,117 @@ public class ClientFrontendImplTest extends TestCase {
     verify(listener).onUpdate(eq(WN2), eq(snapshot2), eq(DeltaSequence.empty()),
         eq(V0), isNullMarker(), any(String.class));
     verifyMarker(listener, WAVE_ID);
+  }
+
+  public void testReopenWaveSendsOnlyMissedDeltas() throws Exception {
+    HashedVersion known = HashedVersion.of(1L, new byte[] {1});
+    HashedVersion current = HashedVersion.of(2L, new byte[] {2});
+    HashedVersion lostByServer = HashedVersion.of(3L, new byte[] {3});
+    TransformedWaveletDelta missed = makeDelta(OTHER_USER, current, 5L, UTIL.noOp());
+    provideWaveletAt(WN1, current);
+    Mockito.doAnswer(invocation -> {
+      Receiver<TransformedWaveletDelta> receiver = invocation.getArgument(3);
+      receiver.put(missed);
+      return null;
+    }).when(waveletProvider).getHistory(eq(WN1), eq(known), eq(current), any());
+
+    List<TransformedWaveletDelta> deltas = reopenWave(known, lostByServer);
+
+    assertEquals(2, deltas.size());
+    assertEquals(0, deltas.get(0).size());
+    assertEquals(known, deltas.get(0).getResultingVersion());
+    assertEquals(missed, deltas.get(1));
+  }
+
+  public void testReopenWaveAtCurrentVersionSendsEmptyDelta() throws Exception {
+    HashedVersion current = HashedVersion.of(2L, new byte[] {2});
+    provideWaveletAt(WN1, current);
+
+    List<TransformedWaveletDelta> deltas = reopenWave(current);
+
+    assertEquals(1, deltas.size());
+    assertEquals(0, deltas.get(0).size());
+    assertEquals(current, deltas.get(0).getResultingVersion());
+  }
+
+  public void testReopenWaveAtUnknownVersionReceivesSnapshot() throws Exception {
+    HashedVersion unknown = HashedVersion.of(1L, new byte[] {9});
+    CommittedWaveletSnapshot snapshot =
+        provideWaveletAt(WN1, HashedVersion.of(2L, new byte[] {2}));
+    Mockito.doThrow(new WaveServerException("unknown version"))
+        .when(waveletProvider).getHistory(eq(WN1), eq(unknown), any(), any());
+
+    OpenListener listener = mock(OpenListener.class);
+    clientFrontend.openRequest(
+        USER, WAVE_ID, IdFilters.ALL_IDS, knownVersions(unknown), listener);
+
+    verify(listener).onUpdate(eq(WN1), eq(snapshot), eq(DeltaSequence.empty()),
+        any(HashedVersion.class), isNullMarker(), anyString());
+  }
+
+  /**
+   * Tests that a request that comes while another one is still loading the wave
+   * does not take the wave for an empty one.
+   */
+  public void testConcurrentOpensBothSeeTheWave() throws Exception {
+    provideWavelet(WN1);
+    when(waveletProvider.checkAccessPermission(WN1, USER)).thenReturn(true);
+    CountDownLatch loading = new CountDownLatch(1);
+    CountDownLatch mayFinish = new CountDownLatch(1);
+    when(waveletProvider.getWaveletIds(WAVE_ID)).thenAnswer(invocation -> {
+      loading.countDown();
+      mayFinish.await(10, TimeUnit.SECONDS);
+      return ImmutableSet.of(W1);
+    });
+    OpenListener second = mock(OpenListener.class);
+    Thread firstOpen = new Thread(() -> openWave(IdFilters.ALL_IDS));
+    Thread secondOpen = new Thread(() -> clientFrontend.openRequest(
+        USER, WAVE_ID, IdFilters.ALL_IDS, NO_KNOWN_WAVELETS, second));
+
+    firstOpen.start();
+    assertTrue(loading.await(10, TimeUnit.SECONDS));
+    secondOpen.start();
+    secondOpen.join(200);
+    mayFinish.countDown();
+    firstOpen.join(10_000);
+    secondOpen.join(10_000);
+
+    verify(second).onUpdate(eq(WN1), any(CommittedWaveletSnapshot.class),
+        eq(DeltaSequence.empty()), any(HashedVersion.class), isNullMarker(), anyString());
+  }
+
+  private CommittedWaveletSnapshot provideWaveletAt(WaveletName name, HashedVersion version)
+      throws Exception {
+    WaveletData wavelet = WaveletDataUtil.createEmptyWavelet(name, USER, version, 1234567890L);
+    CommittedWaveletSnapshot snapshot = new CommittedWaveletSnapshot(wavelet, version);
+    when(waveletProvider.getSnapshot(name)).thenReturn(snapshot);
+    when(waveletProvider.getWaveletIds(name.waveId)).thenReturn(ImmutableSet.of(name.waveletId));
+    when(waveletProvider.checkAccessPermission(name, USER)).thenReturn(true);
+    return snapshot;
+  }
+
+  private static Collection<WaveletVersion> knownVersions(HashedVersion... versions) {
+    List<WaveletVersion> known = new ArrayList<>();
+    for (HashedVersion version : versions) {
+      known.add(WaveletVersion.newBuilder()
+          .setWaveletId(ModernIdSerialiser.INSTANCE.serialiseWaveletId(W1))
+          .setHashedVersion(CoreWaveletOperationSerializer.serialize(version))
+          .build());
+    }
+    return known;
+  }
+
+  /** Opens the wave as a client that knows some versions of it, and returns its first deltas. */
+  @SuppressWarnings("unchecked")
+  private List<TransformedWaveletDelta> reopenWave(HashedVersion... versions) {
+    OpenListener listener = mock(OpenListener.class);
+    clientFrontend.openRequest(
+        USER, WAVE_ID, IdFilters.ALL_IDS, knownVersions(versions), listener);
+    ArgumentCaptor<List<TransformedWaveletDelta>> deltas = ArgumentCaptor.forClass(List.class);
+    verify(listener).onUpdate(eq(WN1), isNullSnapshot(), deltas.capture(),
+        any(HashedVersion.class), isNullMarker(), anyString());
+    verifyMarker(listener, WAVE_ID);
+    return deltas.getValue();
   }
 
   public void testOpenWaveSynthesizesMissingUserDataWaveletSnapshot() throws Exception {

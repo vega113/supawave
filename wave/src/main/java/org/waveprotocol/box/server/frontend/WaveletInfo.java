@@ -42,6 +42,7 @@ import org.waveprotocol.wave.util.logging.Log;
 import javax.annotation.Nullable;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -79,6 +80,8 @@ public class WaveletInfo {
 
   private final LoadingCache<ParticipantId, UserManager> perUser;
   private final LoadingCache<WaveId, LoadingCache<WaveletId, PerWavelet>> perWavelet;
+  /** Waves whose wavelets have all been read from the wave store. */
+  private final Set<WaveId> initialisedWaves = ConcurrentHashMap.newKeySet();
   private final WaveletProvider waveletProvider;
 
   /**
@@ -165,25 +168,31 @@ public class WaveletInfo {
       LOG.fine("frontend initialiseWave(" + waveId +")");
     }
 
+    if (initialisedWaves.contains(waveId)) {
+      return;
+    }
+    LoadingCache<WaveletId, PerWavelet> wavelets;
     try {
-      if (perWavelet.getIfPresent(waveId) == null) {
-        LoadingCache<WaveletId, PerWavelet> wavelets = perWavelet.get(waveId);
-        for (WaveletId waveletId : waveletProvider.getWaveletIds(waveId)) {
-          ReadableWaveletData wavelet =
-              waveletProvider.getSnapshot(WaveletName.of(waveId, waveletId)).snapshot;
-          // Wavelets is a computing map, so get() initializes the entry.
-          PerWavelet waveletInfo = wavelets.get(waveletId);
-          synchronized (waveletInfo) {
-            waveletInfo.currentVersion = wavelet.getHashedVersion();
-            if(LOG.isFineLoggable()) {
-              LOG.fine("frontend wavelet " + waveletId + " @" + wavelet.getHashedVersion().getVersion());
-            }
-            waveletInfo.explicitParticipants.addAll(wavelet.getParticipants());
-          }
-        }
-      }
+      wavelets = perWavelet.get(waveId);
     } catch (ExecutionException ex) {
       throw new RuntimeException(ex);
+    }
+    // Requests for the same wave are served concurrently. All of them have to wait
+    // for the information, otherwise the wave looks empty to all but the first.
+    synchronized (wavelets) {
+      if (initialisedWaves.contains(waveId)) {
+        return;
+      }
+      for (WaveletId waveletId : waveletProvider.getWaveletIds(waveId)) {
+        WaveletName waveletName = WaveletName.of(waveId, waveletId);
+        ReadableWaveletData wavelet = waveletProvider.getSnapshot(waveletName).snapshot;
+        // Does nothing if an update has already provided the information.
+        backfillWavelet(waveletName, wavelet.getHashedVersion(), wavelet.getParticipants());
+        if (LOG.isFineLoggable()) {
+          LOG.fine("frontend wavelet " + waveletId + " @" + wavelet.getHashedVersion().getVersion());
+        }
+      }
+      initialisedWaves.add(waveId);
     }
   }
 

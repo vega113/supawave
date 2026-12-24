@@ -1,0 +1,18 @@
+{
+  "releaseId": "2026-12-24-save-after-reconnect",
+  "version": "unreleased",
+  "date": "2026-12-24",
+  "title": "Edits are saved after a lost connection",
+  "summary": "A wave that stays open while the connection is lost or the server restarts goes on saving edits, including those made while offline.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "An open wave continues from where it was after a lost connection or a server restart. Before, new edits stayed on the page and were gone after a reload",
+        "Text typed while offline is sent when the connection is back",
+        "A connection that stopped answering, for example after a phone has slept, is replaced after 20 seconds",
+        "A reply that fills the screen of a phone is no longer cut off on the left"
+      ]
+    }
+  ]
+}

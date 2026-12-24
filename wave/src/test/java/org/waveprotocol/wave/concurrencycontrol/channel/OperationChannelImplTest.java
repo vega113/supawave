@@ -457,6 +457,26 @@ public class OperationChannelImplTest extends TestCase {
   }
 
   /**
+   * Tests that operations queued while disconnected are sent only after the
+   * deltas that the client has missed were received.
+   */
+  public void testQueuedOpsWaitForMissedDeltasOnReconnect() throws Exception {
+    connectChannel(42, SIG1);
+    operationChannel.reset();
+    WaveletDelta queued = UTIL.makeDelta(HashedVersion.of(44, SIG3), 0L, 1);
+    operationChannel.send(new WaveletOperation[] {queued.get(0)});
+
+    // Nothing is sent on connection or after the first of two missed deltas.
+    reconnectChannel(42, SIG1, 44, SIG3, null);
+    operationChannel.onDelta(createRandomTransformedDelta(42, 1, SIG2));
+    checkExpectationsSatisfied();
+
+    deltaChannel.expectSend(queued);
+    operationChannel.onDelta(createRandomTransformedDelta(43, 1, SIG3));
+    checkExpectationsSatisfied();
+  }
+
+  /**
    * Check that the client sends the correct last known signatures.
    */
   public void testReconnectWhereAnAckWasNotCommittedCanBeRecovered() throws Exception {

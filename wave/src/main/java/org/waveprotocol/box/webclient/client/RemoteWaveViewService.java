@@ -252,6 +252,14 @@ public final class RemoteWaveViewService implements WaveViewService, WaveWebSock
     }
 
     /**
+     * Forgets all versions, since a server that was restarted may have lost the
+     * most recent ones.
+     */
+    void clear() {
+      versions.clear();
+    }
+
+    /**
      * Finds the most recent signed version for a delta.
      */
     ProtocolHashedVersion getServerVersion(WaveletName wavelet, WaveletDelta delta) {
@@ -263,6 +271,12 @@ public final class RemoteWaveViewService implements WaveViewService, WaveWebSock
         double prevVersion = current.getVersion();
         double deltaVersion = delta.getTargetVersion().getVersion();
         if (deltaVersion != prevVersion) {
+          if (delta.getTargetVersion().getHistoryHash().length > 0) {
+            // The delta targets an older version that the server has signed. A
+            // client that resumes a wave submits deltas again if the server has
+            // lost them, and the server transforms them to the current version.
+            return serialize(delta.getTargetVersion());
+          }
           throw new IllegalArgumentException(
               "Client delta expressed against non-server version.  Server version: " + prevVersion
                   + ", client delta: " + deltaVersion);
@@ -287,6 +301,12 @@ public final class RemoteWaveViewService implements WaveViewService, WaveWebSock
   private OpenCallback callback;
 
   private AsyncCallContext openContext;
+
+  /**
+   * Whether the open request has left the client. While it is false the request
+   * waits for a connection, and failed attempts to connect do not affect it.
+   */
+  private boolean openSent;
 
   /** Registration for the per-wave network handler; removed on {@link #viewClose}. */
   private HandlerRegistration networkHandlerRegistration;
@@ -323,6 +343,8 @@ public final class RemoteWaveViewService implements WaveViewService, WaveWebSock
     this.filter = IdFilter.of(filter.getIds(), newPrefixes);
     this.callback = callback;
     disconnectTracker.onStreamOpened(callback);
+    versions.clear();
+    openSent = mux.isConnected();
 
     openContext = AsyncCallContext.start("ProtocolOpenRequest");
     // Optional initial viewport hints from flags
@@ -334,9 +356,9 @@ public final class RemoteWaveViewService implements WaveViewService, WaveWebSock
       limit = (lim != null && lim > 0) ? lim : 0;
     } catch (Throwable ignored) {}
     if ((start != null && !start.isEmpty()) || (dir != null && !dir.isEmpty()) || limit > 0) {
-      mux.open(waveId, filter, this, start, dir, limit);
+      mux.open(waveId, filter, this, knownWavelets, start, dir, limit);
     } else {
-      mux.open(waveId, filter, this);
+      mux.open(waveId, filter, this, knownWavelets);
     }
   }
 
@@ -449,8 +471,11 @@ public final class RemoteWaveViewService implements WaveViewService, WaveWebSock
             @Override
             public void onNetworkStatus(NetworkStatusEvent event) {
               ConnectionStatus status = event.getStatus();
-              if (status == ConnectionStatus.DISCONNECTED
-                  || status == ConnectionStatus.NEVER_CONNECTED) {
+              if (status == ConnectionStatus.CONNECTED
+                  || status == ConnectionStatus.RECONNECTED) {
+                openSent = true;
+              } else if (openSent && (status == ConnectionStatus.DISCONNECTED
+                  || status == ConnectionStatus.NEVER_CONNECTED)) {
                 stopOpenContext();
                 disconnectTracker.onSocketDisconnected();
               }

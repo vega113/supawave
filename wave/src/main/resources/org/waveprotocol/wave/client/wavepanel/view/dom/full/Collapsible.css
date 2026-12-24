@@ -178,6 +178,16 @@
   margin: 1em 0.5em 1em -2em;
 }
 
+/*
+ * A thread opened by slide navigation is moved out of its parent blip, so there
+ * is no left margin for the box to creep into. Without this the left edge of the
+ * thread is cut off.
+ */
+@external .slide-nav-active;
+.slide-nav-active > .chrome {
+  margin-left: 0.5em !important;
+}
+
 @external .legacyDepthBadge;
 .legacyDepthBadge {
   display: inline-block;

@@ -69,6 +69,8 @@ backup="backups/$(date -u +%Y%m%d-%H%M%S)-before-${sha:0:12}.archive.gz"
 trap 'rm -f -- "$backup.partial"' EXIT
 echo 'Backing up the database'
 dc exec -T mongo mongodump --quiet --archive --gzip > "$backup.partial"
+# The dry run alone does not notice a truncated file.
+gzip -t "$backup.partial"
 dc exec -T mongo mongorestore --quiet --dryRun --archive --gzip < "$backup.partial"
 mv "$backup.partial" "$backup"
 echo "Backup: $root/$backup"

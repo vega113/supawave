@@ -16,8 +16,8 @@ OLDEST, OLD, NEW = "a" * 40, "b" * 40, "c" * 40
 FAKE_DOCKER = """#!/usr/bin/env bash
 echo "$*" >> "$SUPAWAVE_ROOT/ops"
 case "$*" in
-  *mongodump*) [ -z "${DUMP_FAILS:-}" ] || exit 1; echo dump ;;
-  *mongorestore*) grep -q dump ;;
+  *mongodump*) [ -z "${DUMP_FAILS:-}" ] || exit 1; echo dump | gzip | head -c "${DUMP_BYTES:-999}" ;;
+  *mongorestore*) gzip -dc | grep -q dump ;;
   "image ls"*) printf '%s\\n' IMAGES ;;
 esac
 """.replace("IMAGES", " ".join(f"{REPO}:{sha}" for sha in (OLDEST, OLD, NEW)))
@@ -92,9 +92,10 @@ class GithubDeployTest(unittest.TestCase):
     self.assertIn(NEW[:12], self.backups()[-1])
 
   def test_does_not_deploy_without_a_backup(self):
-    self.assertNotEqual(0, self.run_script("--run", NEW, DUMP_FAILS="1").returncode)
-    self.assertNotIn("deploy-wave", self.ops())
-    self.assertEqual([], self.backups())
+    for failure in ({"DUMP_FAILS": "1"}, {"DUMP_BYTES": "12"}):
+      self.assertNotEqual(0, self.run_script("--run", NEW, **failure).returncode)
+      self.assertNotIn("deploy-wave", self.ops())
+      self.assertEqual([], self.backups())
 
   def test_does_not_deploy_when_disk_is_nearly_full(self):
     self.assertNotEqual(0, self.run_script("--run", NEW, FREE_KB="1000").returncode)

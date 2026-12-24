@@ -192,12 +192,10 @@ test.describe("GWT editor with an Android soft keyboard", () => {
 
       // What was typed must have reached the document, not only the page.
       await expect(documentOf(reply)).toHaveText(expected);
-      // Saving is asynchronous, so allow a few reloads.
-      await expect(async () => {
-        await page.reload();
-        await expect(documentOf(root)).toHaveText("hello", { timeout: 5_000 });
-        await expect(documentOf(reply)).toHaveText(expected, { timeout: 5_000 });
-      }).toPass({ timeout: 30_000 });
+      await expect(page.locator("#unsavedStateContainer")).toHaveClass(/\bsaved\b/);
+      await page.reload();
+      await expect(documentOf(root)).toHaveText("hello");
+      await expect(documentOf(reply)).toHaveText(expected);
     });
   }
 });

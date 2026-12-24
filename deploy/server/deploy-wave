@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Install beside compose.yaml in /srv/supawave. Usage: ./deploy-wave <40-char SHA>
+# Preload the new image and verify a database backup before deploying.
+# Only the application image is rolled back. Database changes must be compatible.
+set -euo pipefail
+umask 077
+cd -- "$(dirname -- "$0")"
+[[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a lowercase 40-character Git SHA' >&2; exit 64; }
+exec 9>deploy.lock
+flock -n 9 || { echo 'Another deployment is in progress' >&2; exit 75; }
+dc() { docker compose -f compose.yaml "$@"; }
+mongo_ready() {
+  local id
+  id=$(dc ps -q mongo) && [[ -n $id ]] &&
+    [[ $(docker inspect --format '{{.State.Health.Status}}' "$id") == healthy ]]
+}
+ready() {
+  local id
+  id=$(dc ps -q wave) && [[ -n $id ]] &&
+    [[ $(docker inspect --format '{{.Image}}' "$id") == "$1" ]] &&
+    mongo_ready &&
+    [[ $(curl -fsS --max-time 4 http://127.0.0.1:9898/healthz 2>/dev/null) == ok ]]
+}
+start_wave() {
+  local deadline=$((SECONDS + 240))
+  dc up -d --no-deps wave || return 1
+  while (( SECONDS < deadline )); do
+    if ready "$1"; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+repo=ghcr.io/vega113/supawave
+old=$(sed -nE 's|^    image: ghcr\.io/vega113/supawave:([a-f0-9]{40})$|\1|p' compose.yaml)
+[[ $old =~ ^[a-f0-9]{40}$ ]] || { echo 'Expected one pinned SupaWave image' >&2; exit 1; }
+old_id=$(docker image inspect --format '{{.Id}}' "$repo:$old")
+new_id=$(docker image inspect --format '{{.Id}}' "$repo:$1")
+dc config -q
+ready "$old_id" || { echo 'Current deployment is unhealthy or its image differs from compose.yaml' >&2; exit 1; }
+if [[ $1 == "$old" ]]; then echo "Already running $old"; exit 0; fi
+
+tmp=$(mktemp ./compose.yaml.XXXXXXXX)
+trap 'rm -f -- "$tmp"' EXIT
+sed "s|^    image: $repo:$old$|    image: $repo:$1|" compose.yaml > "$tmp"
+docker compose -f "$tmp" config -q
+cp -p compose.yaml compose.yaml.previous
+rollback() {
+  trap - EXIT
+  trap '' HUP INT TERM
+  echo "Restoring previous application image $old" >&2
+  if ! cp -p compose.yaml.previous "$tmp" || ! mv -f "$tmp" compose.yaml || ! start_wave "$old_id"; then
+    echo 'ROLLBACK FAILED: inspect compose.yaml.previous and container health' >&2
+    exit 2
+  fi
+  echo "Rollback verified: $old" >&2
+  exit 1
+}
+trap rollback EXIT
+trap 'exit 1' HUP INT TERM
+mv -f "$tmp" compose.yaml
+start_wave "$new_id" || exit 1
+trap - EXIT HUP INT TERM
+echo "Deployment verified: $1 (previous: $old)"

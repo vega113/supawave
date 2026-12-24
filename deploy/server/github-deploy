@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Entry point for deploys from GitHub Actions. Installed as /srv/supawave/github-deploy
+# and set as the forced command of the GitHub key in authorized_keys, so that key can
+# do nothing except ask for a commit to be deployed.
+#
+# It downloads the image, backs up the database, and hands over to deploy-wave,
+# which returns to the previous image if the new one does not become healthy.
+
+set -euo pipefail
+umask 077
+
+repo=ghcr.io/vega113/supawave
+root=${SUPAWAVE_ROOT:-/srv/supawave}
+maintenance=${SUPAWAVE_MAINTENANCE:-/run/supawave-maintenance}
+backups_to_keep=5
+min_free_kb=$((5 * 1024 * 1024))
+
+if [[ ${1:-} != --run ]]; then
+  sha=${SSH_ORIGINAL_COMMAND:-}
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a lowercase 40-character Git SHA' >&2; exit 64; }
+  # Run as a system unit, so a lost SSH connection cannot interrupt a deploy. The
+  # fixed unit name also refuses a second deploy while one is running.
+  started=$(date +%s)
+  status=0
+  systemd-run --quiet --wait --collect --unit=supawave-deploy --setenv=HOME=/root \
+    "$root/github-deploy" --run "$sha" || status=$?
+  journalctl --sync || true
+  journalctl --unit=supawave-deploy --since="@$started" --output=cat --no-pager || true
+  exit "$status"
+fi
+
+sha=${2:?}
+cd "$root"
+dc() { docker compose -f compose.yaml "$@"; }
+
+if [[ -e $maintenance ]]; then
+  echo "Maintenance is in progress ($maintenance exists); nothing was changed" >&2
+  exit 75
+fi
+
+echo "Downloading $repo:$sha"
+docker pull --quiet "$repo:$sha"
+
+free_kb=$(df --output=avail -k . | tail -1)
+if (( free_kb < min_free_kb )); then
+  echo 'Less than 5 GB of disk is free; nothing was changed' >&2
+  exit 1
+fi
+
+mkdir -p backups
+backup="backups/$(date -u +%Y%m%d-%H%M%S)-before-${sha:0:12}.archive.gz"
+trap 'rm -f -- "$backup.partial"' EXIT
+echo 'Backing up the database'
+dc exec -T mongo mongodump --quiet --archive --gzip > "$backup.partial"
+# The dry run alone does not notice a truncated file.
+gzip -t "$backup.partial"
+dc exec -T mongo mongorestore --quiet --dryRun --archive --gzip < "$backup.partial"
+mv "$backup.partial" "$backup"
+echo "Backup: $root/$backup"
+
+# supawave-watch restarts a Java process that does not answer. It must not do that
+# while the new version is still starting.
+trap 'rm -f -- "$maintenance"' EXIT
+touch "$maintenance"
+./deploy-wave "$sha"
+
+# Keep the running image and the one before it.
+keep=$(sed -nE "s|^    image: ($repo:[a-f0-9]{40})\$|\1|p" compose.yaml compose.yaml.previous 2>/dev/null || true)
+docker image ls --format '{{.Repository}}:{{.Tag}}' "$repo" | while read -r image; do
+  grep -Fxq "$image" <<< "$keep" || docker image rm "$image" >/dev/null || true
+done
+find backups -name '*.archive.gz' -printf '%f\n' | sort -r | tail -n +$((backups_to_keep + 1)) |
+  while read -r old_backup; do rm -f -- "backups/$old_backup"; done

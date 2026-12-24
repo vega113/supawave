@@ -76,8 +76,8 @@ public final class J2clBuildStageContractTest extends TestCase {
         "RUN WAVE_STAGE_INCLUDE_J2CL_ASSETS=1 sbt --batch \"pst/compile; wave/compile; j2clRuntimeBuild; Universal/stage\""));
   }
 
-  public void testPublishImageWorkflowBuildsAndVerifiesJ2clAssets() throws Exception {
-    String workflow = read(".github/workflows/publish-image.yml");
+  public void testDeployWorkflowBuildsAndVerifiesJ2clAssets() throws Exception {
+    String workflow = read(".github/workflows/deploy.yml");
 
     assertTrue(workflow.contains("WAVE_STAGE_INCLUDE_J2CL_ASSETS=1"));
     assertTrue(workflow.contains(

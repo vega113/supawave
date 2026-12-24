@@ -15,21 +15,28 @@
 # specific language governing permissions and limitations
 # under the License.
 
-name: Publish Image
-run-name: Publish image ${{ github.ref_name }} @ ${{ github.sha }}
+name: Deploy
+run-name: Deploy ${{ github.ref_name }} @ ${{ github.sha }}
 
-# Builds ghcr.io/<repository>:<commit SHA> and nothing else. It never connects to
-# a server: the update itself is done by hand, see docs/deployment/contabo.md.
+# Every push to main builds the image and updates the server. To return to an older
+# version, re-run its Deploy run. See docs/deployment/contabo.md.
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
+# One deploy at a time. A newer push replaces one that is still waiting.
 concurrency:
-  group: publish-image-${{ github.sha }}
+  group: deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
+  image:
     name: Build and publish image
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -125,3 +132,36 @@ jobs:
           set -euo pipefail
           docker build --tag "$IMAGE_REF" -f Dockerfile.prebuilt target/universal/stage
           bash scripts/docker-push-with-retry.sh "$IMAGE_REF"
+
+  # A separate job without third-party actions, so that only ssh sees the key.
+  server:
+    name: Update server
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: {}
+    steps:
+      - name: Deploy over SSH
+        env:
+          SSH_HOST: ${{ secrets.SUPAWAVE_SSH_HOST }}
+          SSH_KEY: ${{ secrets.SUPAWAVE_SSH_KEY }}
+          HOST_KEY: ${{ vars.SUPAWAVE_SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?Set repo secret SUPAWAVE_SSH_HOST}"
+          : "${SSH_KEY:?Set repo secret SUPAWAVE_SSH_KEY}"
+          : "${HOST_KEY:?Set repo variable SUPAWAVE_SSH_HOST_KEY}"
+          umask 077
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf 'supawave %s\n' "$HOST_KEY" > "$dir/known_hosts"
+          # The key can only run github-deploy on the server, which reads the commit SHA.
+          ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o HostKeyAlias=supawave -o UserKnownHostsFile="$dir/known_hosts" \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "root@$SSH_HOST" "$GITHUB_SHA"
+
+      - name: Check the public site
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 https://supawave.ai/healthz

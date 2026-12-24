@@ -19,7 +19,9 @@
 
 package org.waveprotocol.box.server.persistence.mongodb4;
 
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
+import com.mongodb.client.MongoCursor;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
 import org.bson.Document;
@@ -34,7 +36,9 @@ import org.waveprotocol.wave.model.operation.wave.TransformedWaveletDelta;
 import org.waveprotocol.wave.model.version.HashedVersion;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * A MongoDB v4 based Delta Access implementation using a simple <b>deltas</b>
@@ -84,7 +88,8 @@ public class Mongo4DeltaCollection implements DeltaStore.DeltasAccess {
 
   @Override
   public boolean isEmpty() {
-    return deltaCollection.countDocuments(createWaveletFilter()) == 0;
+    // Counting would read the index entries of the whole history.
+    return deltaCollection.find(createWaveletFilter()).first() == null;
   }
 
   @Override
@@ -119,6 +124,40 @@ public class Mongo4DeltaCollection implements DeltaStore.DeltasAccess {
       }
     }
     return waveletDelta;
+  }
+
+  /** Reads the run with one query; a query per delta made cold loads take minutes. */
+  @Override
+  public List<WaveletDeltaRecord> getDeltas(long startVersion, long endVersion)
+      throws IOException {
+    Bson query = Filters.and(
+        createWaveletFilter(),
+        Filters.gte(Mongo4DeltaStoreUtil.FIELD_TRANSFORMED_APPLIEDATVERSION, startVersion),
+        Filters.lt(Mongo4DeltaStoreUtil.FIELD_TRANSFORMED_APPLIEDATVERSION, endVersion)
+    );
+
+    List<WaveletDeltaRecord> deltas = new ArrayList<>();
+    long nextVersion = startVersion;
+    try (MongoCursor<Document> cursor = deltaCollection.find(query)
+        .sort(Sorts.ascending(Mongo4DeltaStoreUtil.FIELD_TRANSFORMED_APPLIEDATVERSION))
+        .iterator()) {
+      while (cursor.hasNext() && nextVersion < endVersion) {
+        WaveletDeltaRecord delta =
+            Mongo4DeltaStoreUtil.deserializeWaveletDeltaRecord(cursor.next());
+        long appliedAt = delta.getAppliedAtVersion().getVersion();
+        if (appliedAt < nextVersion) {
+          continue; // Duplicate record, possible in old data without the unique index.
+        }
+        if (appliedAt > nextVersion) {
+          break; // Gap.
+        }
+        deltas.add(delta);
+        nextVersion = delta.getResultingVersion().getVersion();
+      }
+    } catch (PersistenceException | MongoException e) {
+      throw new IOException(e);
+    }
+    return deltas;
   }
 
   @Override

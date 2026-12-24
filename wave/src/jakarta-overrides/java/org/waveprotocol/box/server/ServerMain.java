@@ -602,23 +602,26 @@ public class ServerMain {
     FeatureFlagStore featureFlagStore = injector.getInstance(FeatureFlagStore.class);
     initializeSearchWaveletUpdater(injector, waveBus, featureFlagStore);
 
-    warmUpWaveView(injector, config);
+    warmUpWaveViewInBackground(injector, config);
 
     long elapsedMs = System.currentTimeMillis() - startMs;
     LOG.info("initializeSearch completed in " + elapsedMs + " ms");
   }
 
   /**
-   * Pre-warms the wave map and, if an owner is configured, the owner's per-user
-   * view when {@code search.startup_wave_view_warmup} is enabled.
-   *
-   * <p>When the flag is disabled, the server preserves the lazy first-search
-   * behavior instead of blocking startup on this warmup step.
-   *
-   * <p>If {@code core.owner_address} is set, only {@code retrievePerUserWaveView}
-   * is called — that call already triggers {@code loadAllWavelets()} internally
-   * on cache miss, so a separate explicit load would double the startup I/O.
-   * Without an owner, a direct {@code loadAllWavelets()} warms the WaveMap cache.
+   * Runs {@link #warmUpWaveView} without delaying startup. Until it finishes, a
+   * search waits only for the waves that are not loaded yet.
+   */
+  private static void warmUpWaveViewInBackground(Injector injector, Config config) {
+    Thread thread = new Thread(() -> warmUpWaveView(injector, config), "WaveView-Warmup");
+    thread.setDaemon(true);
+    thread.start();
+  }
+
+  /**
+   * Loads the waves into memory and, if {@code core.owner_address} is set, builds
+   * the owner's wave list, when {@code search.startup_wave_view_warmup} is enabled.
+   * Otherwise the first search after a restart has to wait for all of it.
    */
   static void warmUpWaveView(Injector injector, Config config) {
     if (!config.hasPath("search.startup_wave_view_warmup")
@@ -627,6 +630,10 @@ public class ServerMain {
     }
     try {
       long warmupStart = System.currentTimeMillis();
+      int waves = injector.getInstance(WaveMap.class).loadAllWaveContents();
+      LOG.info("Wave map pre-warmed: loaded " + waves + " waves in "
+          + (System.currentTimeMillis() - warmupStart) + " ms");
+
       final String rawOwner = config.hasPath("core.owner_address")
           ? config.getString("core.owner_address").trim()
           : "";
@@ -634,17 +641,8 @@ public class ServerMain {
         final String ownerAddress = rawOwner.contains("@")
             ? rawOwner
             : rawOwner + "@" + config.getString("core.wave_server_domain");
-        PerUserWaveViewProvider viewProvider =
-            injector.getInstance(PerUserWaveViewProvider.class);
-        ParticipantId owner = ParticipantId.ofUnsafe(ownerAddress);
-        viewProvider.retrievePerUserWaveView(owner);
-        long viewMs = System.currentTimeMillis() - warmupStart;
-        LOG.info("Pre-warmed wave view for owner " + ownerAddress + " in " + viewMs + " ms");
-      } else {
-        WaveMap waveMap = injector.getInstance(WaveMap.class);
-        waveMap.loadAllWavelets();
-        long loadMs = System.currentTimeMillis() - warmupStart;
-        LOG.info("Wave map pre-warmed: loaded all wavelets in " + loadMs + " ms");
+        injector.getInstance(PerUserWaveViewProvider.class)
+            .retrievePerUserWaveView(ParticipantId.ofUnsafe(ownerAddress));
       }
     } catch (Exception e) {
       LOG.log(java.util.logging.Level.WARNING,

@@ -923,7 +923,9 @@ public final class SearchPresenter
   }
 
   private void startPolling() {
-    allowLoadingSkeletonDuringSearch = false;
+    // Without the skeleton an unanswered first search looks like an empty inbox.
+    allowLoadingSkeletonDuringSearch =
+        SearchBootstrapUiState.allowLoadingSkeletonForSearchStart(search.getMinimumTotal());
     scheduler.cancel(searchUpdater);
     scheduler.scheduleRepeating(searchUpdater, 0, POLLING_INTERVAL_MS);
   }
@@ -961,7 +963,7 @@ public final class SearchPresenter
     } else {
       totalStr = messages.ofUnknown();
     }
-    searchUi.setTitleText(queryText + " (0-" + resultEnd + " of " + totalStr + ")");
+    searchUi.setTitleText(queryText + " (0-" + resultEnd + " " + totalStr + ")");
   }
 
   /**
@@ -1552,7 +1554,6 @@ public final class SearchPresenter
       OT_SEARCH_LOG.log(Level.SEVERE, message + "; HTTP fallback disabled", cause);
     }
     useOtSearch = false;
-    allowLoadingSkeletonDuringSearch = false;
     otSearchTimedOut = true;
     unsubscribeFromSearchWavelet();
     otSearchDocument = null;
@@ -1560,6 +1561,12 @@ public final class SearchPresenter
     otSearchReceivedData = false;
     scheduler.cancel(otSearchTimeoutTask);
     scheduler.cancel(searchUpdater);
+    if (SearchBootstrapUiState.shouldAwaitHttpBootstrapAfterOtFailure(
+        search.getState() == State.SEARCHING)) {
+      // Clearing here would also discard the answer that is still on its way.
+      return;
+    }
+    allowLoadingSkeletonDuringSearch = false;
     if (!hasResultsForCurrentQuery()) {
       clearSearchResultsAfterOtFailure();
     }

@@ -60,6 +60,7 @@ public class ServerMainWarmupTest {
     Injector injector = mock(Injector.class);
     PerUserWaveViewProvider viewProvider = mock(PerUserWaveViewProvider.class);
     when(injector.getInstance(PerUserWaveViewProvider.class)).thenReturn(viewProvider);
+    when(injector.getInstance(WaveMap.class)).thenReturn(mock(WaveMap.class));
     Config config = config(
         "search.startup_wave_view_warmup = true\n"
             + "core.owner_address = \"vega@local.net\"");
@@ -74,6 +75,7 @@ public class ServerMainWarmupTest {
     Injector injector = mock(Injector.class);
     PerUserWaveViewProvider viewProvider = mock(PerUserWaveViewProvider.class);
     when(injector.getInstance(PerUserWaveViewProvider.class)).thenReturn(viewProvider);
+    when(injector.getInstance(WaveMap.class)).thenReturn(mock(WaveMap.class));
     Config config = config(
         "search.startup_wave_view_warmup = true\n"
             + "core.owner_address = \"vega\"");
@@ -94,7 +96,7 @@ public class ServerMainWarmupTest {
 
     ServerMain.warmUpWaveView(injector, config);
 
-    verify(waveMap).loadAllWavelets();
+    verify(waveMap).loadAllWaveContents();
   }
 
   @Test
@@ -106,7 +108,7 @@ public class ServerMainWarmupTest {
 
     ServerMain.warmUpWaveView(injector, config);
 
-    verify(waveMap).loadAllWavelets();
+    verify(waveMap).loadAllWaveContents();
   }
 
   @Test
@@ -114,14 +116,14 @@ public class ServerMainWarmupTest {
     Injector injector = mock(Injector.class);
     WaveMap waveMap = mock(WaveMap.class);
     when(injector.getInstance(WaveMap.class)).thenReturn(waveMap);
-    doThrow(new WaveletStateException("boom")).when(waveMap).loadAllWavelets();
+    doThrow(new WaveletStateException("boom")).when(waveMap).loadAllWaveContents();
     Config config = config(
         "search.startup_wave_view_warmup = true\n"
             + "core.owner_address = \"\"");
 
     ServerMain.warmUpWaveView(injector, config);
 
-    verify(waveMap).loadAllWavelets();
+    verify(waveMap).loadAllWaveContents();
   }
 
   private static Config config(String body) {

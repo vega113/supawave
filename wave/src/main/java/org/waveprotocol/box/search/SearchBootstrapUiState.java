@@ -48,6 +48,14 @@ public final class SearchBootstrapUiState {
     return true;
   }
 
+  /**
+   * The one-shot HTTP search issued when OT starts can take longer than the OT
+   * timeout, for example right after a server restart. Its answer must still be shown.
+   */
+  public static boolean shouldAwaitHttpBootstrapAfterOtFailure(boolean httpSearchInFlight) {
+    return httpSearchInFlight;
+  }
+
   public static boolean shouldUseHttpSearchForWindowRequest(
       boolean otSearchEnabled, boolean useOtSearch, boolean otSearchFallbackEnabled) {
     if (!otSearchEnabled) {

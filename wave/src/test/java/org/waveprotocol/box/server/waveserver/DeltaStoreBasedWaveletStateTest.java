@@ -23,6 +23,7 @@ import com.google.common.util.concurrent.MoreExecutors;
 
 import org.waveprotocol.box.server.persistence.PersistenceException;
 import org.waveprotocol.box.server.persistence.memory.MemoryDeltaStore;
+import org.waveprotocol.box.server.persistence.memory.MemorySnapshotStore;
 import org.waveprotocol.wave.model.id.IdURIEncoderDecoder;
 import org.waveprotocol.wave.model.id.WaveId;
 import org.waveprotocol.wave.model.id.WaveletId;
@@ -200,6 +201,41 @@ public class DeltaStoreBasedWaveletStateTest extends WaveletStateTestBase {
 
     assertEquals(2, received.size());
     assertEquals(second.getResultingVersion(), received.get(1).getResultingVersion());
+  }
+
+  public void testLongReplayStoresSnapshotSoNextLoadReadsNoHistory() throws Exception {
+    MemorySnapshotStore snapshots = new MemorySnapshotStore();
+    WaveletDeltaRecord first = makeDelta(V0, 1234567890L, 1);
+    WaveletDeltaRecord second = makeDelta(first.getResultingVersion(), 1234567891L, 1);
+    store.open(NAME).append(java.util.List.of(first, second));
+
+    WaveletState replayed =
+        DeltaStoreBasedWaveletState.create(store.open(NAME), snapshots, 2, PERSIST_EXECUTOR);
+
+    assertEquals(2, snapshots.getLatestSnapshot(NAME).getVersion());
+    // This access fails on any delta read, so the state can only come from the snapshot.
+    WaveletState reloaded = DeltaStoreBasedWaveletState.create(
+        new EofThrowingDeltasAccess(store.open(NAME)), snapshots, 2, PERSIST_EXECUTOR);
+    assertEquals(second.getResultingVersion(), reloaded.getCurrentVersion());
+    assertEquals(replayed.getSnapshot().getParticipants(),
+        reloaded.getSnapshot().getParticipants());
+    assertEquals(replayed.getSnapshot().getLastModifiedTime(),
+        reloaded.getSnapshot().getLastModifiedTime());
+  }
+
+  public void testSnapshotIntervalCountsAcrossLoads() throws Exception {
+    MemorySnapshotStore snapshots = new MemorySnapshotStore();
+    WaveletDeltaRecord first = makeDelta(V0, 1234567890L, 1);
+    WaveletDeltaRecord second = makeDelta(first.getResultingVersion(), 1234567891L, 1);
+    store.open(NAME).append(java.util.List.of(first));
+
+    WaveletState state =
+        DeltaStoreBasedWaveletState.create(store.open(NAME), snapshots, 2, PERSIST_EXECUTOR);
+    assertNull(snapshots.getLatestSnapshot(NAME));
+    state.appendDelta(second);
+    state.persist(second.getResultingVersion()).get();
+
+    assertEquals(2, snapshots.getLatestSnapshot(NAME).getVersion());
   }
 
   // TODO(soren): We need to add tests here that verify interactions with storage.

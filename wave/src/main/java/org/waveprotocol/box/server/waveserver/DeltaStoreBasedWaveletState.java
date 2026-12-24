@@ -29,9 +29,7 @@ import com.google.common.collect.Iterators;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.ListenableFutureTask;
 
-import org.waveprotocol.box.common.ListReceiver;
 import org.waveprotocol.box.common.Receiver;
-import org.waveprotocol.box.common.comms.WaveClientRpc.WaveletSnapshot;
 import org.waveprotocol.box.server.common.SnapshotSerializer;
 import org.waveprotocol.box.server.persistence.PersistenceException;
 import org.waveprotocol.box.server.persistence.SnapshotRecord;
@@ -129,6 +127,10 @@ class DeltaStoreBasedWaveletState implements WaveletState {
    * the snapshot version are replayed. If no snapshot is found or validation
    * fails, falls back to full replay from version 0.
    *
+   * If at least {@code snapshotInterval} deltas had to be replayed, the result is
+   * stored as a new snapshot, so the time of the next load does not depend on the
+   * length of the history.
+   *
    * @param deltasAccess delta store accessor
    * @param snapshotStore snapshot store (nullable; null disables snapshots)
    * @param snapshotInterval delta count between snapshot writes (0 = disabled)
@@ -147,6 +149,7 @@ class DeltaStoreBasedWaveletState implements WaveletState {
 
     WaveletName waveletName = deltasAccess.getWaveletName();
     WaveletData snapshot = null;
+    int replayedDeltas = 0;
 
     // Try to load from snapshot store
     if (snapshotStore != null) {
@@ -188,10 +191,9 @@ class DeltaStoreBasedWaveletState implements WaveletState {
           HashedVersion startHash = snapshot.getHashedVersion();
           HashedVersion endHash = deltasAccess.getEndVersion();
           if (startHash.getVersion() < endHash.getVersion()) {
-            ListReceiver<WaveletDeltaRecord> receiver = new ListReceiver<WaveletDeltaRecord>();
-            readDeltasInRange(deltasAccess, null, startHash, endHash, receiver);
-            for (WaveletDeltaRecord record : receiver) {
+            for (WaveletDeltaRecord record : readPersisted(deltasAccess, startHash, endHash)) {
               WaveletDataUtil.applyWaveletDelta(record.getTransformedDelta(), snapshot);
+              replayedDeltas++;
             }
           }
           // Final validation: snapshot version must match delta store end version
@@ -209,14 +211,25 @@ class DeltaStoreBasedWaveletState implements WaveletState {
 
       if (snapshot == null) {
         // Full replay (current behavior, also used as fallback)
-        ImmutableList<WaveletDeltaRecord> deltas = readAll(deltasAccess, null);
+        List<WaveletDeltaRecord> deltas = readPersisted(deltasAccess,
+            HASH_FACTORY.createVersionZero(waveletName), deltasAccess.getEndVersion());
         snapshot = WaveletDataUtil.buildWaveletFromDeltas(
             waveletName, Iterators.transform(deltas.iterator(), TRANSFORMED));
+        replayedDeltas = deltas.size();
       }
 
-      return new DeltaStoreBasedWaveletState(
+      if (snapshotStore != null && snapshotInterval > 0 && replayedDeltas >= snapshotInterval) {
+        storeSnapshot(snapshotStore, waveletName, snapshot);
+        replayedDeltas = 0;
+      }
+
+      DeltaStoreBasedWaveletState state = new DeltaStoreBasedWaveletState(
           deltasAccess, snapshot,
           snapshotStore, snapshotInterval, persistExecutor);
+      // Count from the stored snapshot, not from this load. Otherwise a wavelet that
+      // gets few deltas between restarts would never reach the interval.
+      state.deltasSinceLastSnapshot = replayedDeltas;
+      return state;
     } catch (IOException e) {
       throw new PersistenceException("Failed to read stored deltas", e);
     } catch (OperationException e) {
@@ -224,17 +237,34 @@ class DeltaStoreBasedWaveletState implements WaveletState {
     }
   }
 
-  /**
-   * Reads all deltas from persistent storage.
-   */
-  private static ImmutableList<WaveletDeltaRecord> readAll(WaveletDeltaRecordReader reader,
-      ConcurrentNavigableMap<HashedVersion, WaveletDeltaRecord> cachedDeltas)
-      throws IOException {
-    HashedVersion startVersion = HASH_FACTORY.createVersionZero(reader.getWaveletName());
-    HashedVersion endVersion = reader.getEndVersion();
-    ListReceiver<WaveletDeltaRecord> receiver = new ListReceiver<WaveletDeltaRecord>();
-    readDeltasInRange(reader, cachedDeltas, startVersion, endVersion, receiver);
-    return ImmutableList.copyOf(receiver);
+  /** Stores a snapshot. A failure is only logged, because snapshots are an optimization. */
+  private static void storeSnapshot(SnapshotStore snapshotStore, WaveletName waveletName,
+      ReadableWaveletData wavelet) {
+    HashedVersion version = wavelet.getHashedVersion();
+    try {
+      PersistedWaveletSnapshot persisted = PersistedWaveletSnapshot.newBuilder()
+          .setWaveId(wavelet.getWaveId().serialise())
+          .setSnapshot(SnapshotSerializer.serializeWavelet(wavelet, version))
+          .build();
+      snapshotStore.storeSnapshot(waveletName, persisted.toByteArray(), version.getVersion());
+    } catch (Exception e) {
+      LOG.warning("Failed to store snapshot at version " + version.getVersion() + " for "
+          + waveletName + ": " + e);
+    }
+  }
+
+  /** Reads the persisted deltas between two versions in bulk and checks that none is missing. */
+  private static List<WaveletDeltaRecord> readPersisted(WaveletDeltaRecordReader reader,
+      HashedVersion startVersion, HashedVersion endVersion) throws IOException {
+    List<WaveletDeltaRecord> deltas =
+        reader.getDeltas(startVersion.getVersion(), endVersion.getVersion());
+    Preconditions.checkArgument(
+        !deltas.isEmpty() && deltas.get(0).getAppliedAtVersion().equals(startVersion),
+        "invalid start version");
+    Preconditions.checkArgument(
+        deltas.get(deltas.size() - 1).getResultingVersion().equals(endVersion),
+        "invalid end version");
+    return deltas;
   }
 
   private static void readDeltasInRange(WaveletDeltaRecordReader reader,
@@ -375,23 +405,7 @@ class DeltaStoreBasedWaveletState implements WaveletState {
           if (snapCopy != null) {
             if (snapCopy.getHashedVersion().getVersion() <= version.getVersion()) {
               // Safe to store: all referenced deltas are durable.
-              try {
-                WaveletSnapshot proto = SnapshotSerializer.serializeWavelet(
-                    snapCopy, snapCopy.getHashedVersion());
-                PersistedWaveletSnapshot persisted = PersistedWaveletSnapshot.newBuilder()
-                    .setWaveId(snapCopy.getWaveId().serialise())
-                    .setSnapshot(proto)
-                    .build();
-                snapshotStore.storeSnapshot(
-                    deltasAccess.getWaveletName(),
-                    persisted.toByteArray(),
-                    snapCopy.getHashedVersion().getVersion());
-              } catch (Exception e) {
-                LOG.warning("Failed to store snapshot at version "
-                    + snapCopy.getHashedVersion().getVersion() + " for "
-                    + deltasAccess.getWaveletName() + ": " + e);
-                // Non-fatal: snapshots are optimization only
-              }
+              storeSnapshot(snapshotStore, deltasAccess.getWaveletName(), snapCopy);
             } else {
               // Snapshot is ahead of persisted deltas -- put it back.
               // Use compareAndSet(null, snapCopy) so we don't clobber a

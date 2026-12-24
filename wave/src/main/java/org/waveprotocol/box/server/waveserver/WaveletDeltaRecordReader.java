@@ -25,6 +25,8 @@ import org.waveprotocol.wave.model.operation.wave.TransformedWaveletDelta;
 import org.waveprotocol.wave.model.version.HashedVersion;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Reads wavelet deltas for a wavelet.
@@ -44,6 +46,31 @@ public interface WaveletDeltaRecordReader {
 
   /** @return the delta applied at this version, if any, otherwise null */
   WaveletDeltaRecord getDelta(long version) throws IOException;
+
+  /**
+   * Reads the contiguous run of deltas that starts at one version and stops once
+   * another is reached. The run is shorter if a delta is missing, so callers must
+   * check where it ends.
+   *
+   * <p>Stores where each {@link #getDelta} is a round trip should override this.
+   *
+   * @param startVersion version at which the first delta applies
+   * @param endVersion resulting version at which to stop
+   */
+  default List<WaveletDeltaRecord> getDeltas(long startVersion, long endVersion)
+      throws IOException {
+    List<WaveletDeltaRecord> deltas = new ArrayList<>();
+    long version = startVersion;
+    while (version < endVersion) {
+      WaveletDeltaRecord delta = getDelta(version);
+      if (delta == null) {
+        break;
+      }
+      deltas.add(delta);
+      version = delta.getResultingVersion().getVersion();
+    }
+    return deltas;
+  }
 
   /** @return the delta leading to this version, if any, otherwise null */
   WaveletDeltaRecord getDeltaByEndVersion(long version) throws IOException;

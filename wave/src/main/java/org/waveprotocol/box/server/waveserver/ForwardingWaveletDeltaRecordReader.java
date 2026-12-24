@@ -25,6 +25,7 @@ import org.waveprotocol.wave.model.operation.wave.TransformedWaveletDelta;
 import org.waveprotocol.wave.model.version.HashedVersion;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Forwards calls to a delegate {@link WaveletDeltaRecordReader}.
@@ -53,6 +54,12 @@ public abstract class ForwardingWaveletDeltaRecordReader implements WaveletDelta
   @Override
   public WaveletDeltaRecord getDelta(long version) throws IOException {
     return delegate().getDelta(version);
+  }
+
+  @Override
+  public List<WaveletDeltaRecord> getDeltas(long startVersion, long endVersion)
+      throws IOException {
+    return delegate().getDeltas(startVersion, endVersion);
   }
 
   @Override

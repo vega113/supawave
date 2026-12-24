@@ -159,6 +159,7 @@ jobs:
           # The key can only run github-deploy on the server, which reads the commit SHA.
           # Try again only if it stopped before the backup, usually because the image
           # download failed: nothing has changed on the server. Later failures need a look.
+          # 255 means the SSH connection was lost: the deploy may still be running there.
           for attempt in 1 2 3; do
             status=0
             ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
@@ -167,7 +168,7 @@ jobs:
               -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
               "root@$SSH_HOST" "$GITHUB_SHA" | tee "$dir/log" || status=$?
             if (( status == 0 )); then exit 0; fi
-            if (( attempt == 3 )) || ! grep -q '^Downloading ' "$dir/log" ||
+            if (( attempt == 3 || status == 255 )) || ! grep -q '^Downloading ' "$dir/log" ||
               grep -q '^Backing up the database' "$dir/log"; then
               exit "$status"
             fi

@@ -157,11 +157,24 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$dir/key"
           printf 'supawave %s\n' "$HOST_KEY" > "$dir/known_hosts"
           # The key can only run github-deploy on the server, which reads the commit SHA.
-          ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o HostKeyAlias=supawave -o UserKnownHostsFile="$dir/known_hosts" \
-            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
-            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
-            "root@$SSH_HOST" "$GITHUB_SHA"
+          # Try again only if it stopped before the backup, usually because the image
+          # download failed: nothing has changed on the server. Later failures need a look.
+          # 255 means the SSH connection was lost: the deploy may still be running there.
+          for attempt in 1 2 3; do
+            status=0
+            ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o HostKeyAlias=supawave -o UserKnownHostsFile="$dir/known_hosts" \
+              -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+              "root@$SSH_HOST" "$GITHUB_SHA" | tee "$dir/log" || status=$?
+            if (( status == 0 )); then exit 0; fi
+            if (( attempt == 3 || status == 255 )) || ! grep -q '^Downloading ' "$dir/log" ||
+              grep -q '^Backing up the database' "$dir/log"; then
+              exit "$status"
+            fi
+            echo "The server stopped before changing anything (attempt $attempt of 3); trying again in 30 seconds"
+            sleep 30
+          done
 
       - name: Check the public site
         run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 https://supawave.ai/healthz

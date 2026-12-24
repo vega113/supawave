@@ -545,6 +545,7 @@ public class StagesProvider extends Stages {
       two = null;
     }
     if (one != null) {
+      one.getThreadNavigator().reset();
       one.getWavePanel().destroy();
       one = null;
     }

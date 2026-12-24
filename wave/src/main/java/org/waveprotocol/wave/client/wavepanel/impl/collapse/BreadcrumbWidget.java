@@ -40,7 +40,7 @@ import java.util.List;
  *
  * <p>Styling: ocean blue background (#0077b6), white text, compact height
  * (28px on desktop, 44px on mobile for touch-friendly tap targets), fixed
- * at the top of the wave content area.
+ * between the top bar and the wave.
  *
  * <h3>Phase 6 accessibility</h3>
  * <ul>
@@ -88,9 +88,8 @@ public final class BreadcrumbWidget extends FlowPanel {
   }
 
   /**
-   * Applies the core inline styles for the breadcrumb bar. This ensures
-   * the styling works even before external CSS is loaded. Additional
-   * styling is provided via the ThreadNavigation.css stylesheet.
+   * Applies the core inline styles for the breadcrumb bar. Its
+   * place on the page is set in the ThreadNavigation.css stylesheet.
    *
    * <p>On mobile ({@code <= 768px}), the bar height is increased to 44px
    * to meet WCAG 2.5.5 touch-target guidance. The font size is also
@@ -104,7 +103,6 @@ public final class BreadcrumbWidget extends FlowPanel {
     Style style = getElement().getStyle();
     style.setBackgroundColor("#0077b6");
     style.setColor("white");
-    style.setProperty("height", barHeight + "px");
     style.setProperty("lineHeight", barHeight + "px");
     style.setProperty("padding", mobile ? "0 16px" : "0 12px");
     style.setFontSize(fontSize, Style.Unit.PX);
@@ -112,16 +110,8 @@ public final class BreadcrumbWidget extends FlowPanel {
     style.setOverflow(Style.Overflow.HIDDEN);
     style.setProperty("whiteSpace", "nowrap");
     style.setProperty("textOverflow", "ellipsis");
-    style.setPosition(Style.Position.FIXED);
-    style.setTop(0, Style.Unit.PX);
-    style.setLeft(0, Style.Unit.PX);
-    style.setRight(0, Style.Unit.PX);
-    style.setZIndex(1000);
     style.setProperty("boxShadow", "0 1px 3px rgba(0,0,0,0.12)");
     style.setCursor(Style.Cursor.DEFAULT);
-    // Ensure touch-friendly tap area: min-height 44px (via CSS class;
-    // inline min-height as a fallback for pre-CSS rendering)
-    style.setProperty("minHeight", "44px");
   }
 
   /**

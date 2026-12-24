@@ -53,7 +53,7 @@ public final class WavePanelThreadFocusContractTest extends TestCase {
     assertTrue(presenter.contains("public boolean shouldUseFocusedThread("));
   }
 
-  public void testThreadNavigationPresenterReconcilesOnInitAndResize() throws Exception {
+  public void testThreadNavigationPresenterRestoresOnInitAndOnlyRefreshesOnResize() throws Exception {
     String presenter = read(
         "wave/src/main/java/org/waveprotocol/wave/client/wavepanel/impl/collapse/ThreadNavigationPresenter.java");
     String builder = read(
@@ -61,7 +61,9 @@ public final class WavePanelThreadFocusContractTest extends TestCase {
     String stageThree = read("wave/src/main/java/org/waveprotocol/wave/client/StageThree.java");
 
     assertTrue(presenter.contains("public void reconcileFocusedThreadLayout(TopConversationView waveUi)"));
-    assertTrue(builder.contains("navigator.reconcileFocusedThreadLayout(panel.getContents())"));
+    assertTrue(builder.contains("navigator.refreshFocusedThreadLayout()"));
+    // Opening the keyboard resizes the window too, and must not switch threads.
+    assertFalse(builder.contains("reconcileFocusedThreadLayout"));
     assertTrue(stageThree.contains("stageTwo.getStageOne().getThreadNavigator().reconcileFocusedThreadLayout(panel.getContents())"));
   }
 

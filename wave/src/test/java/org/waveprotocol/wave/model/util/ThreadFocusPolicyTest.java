@@ -37,6 +37,11 @@ public final class ThreadFocusPolicyTest extends TestCase {
   public void testMobilePrefersFocusedThreadForInlineReplyBranches() {
     assertFalse(ThreadFocusPolicy.shouldUseFocusedThread(true, 0, 420, false));
     assertTrue(ThreadFocusPolicy.shouldUseFocusedThread(true, 1, 420, false));
-    assertTrue(ThreadFocusPolicy.shouldUseFocusedThread(true, 1, 260, true));
+  }
+
+  public void testMobileEditingKeepsTheRestOfTheWaveUnlessThereIsNoRoom() {
+    assertFalse(ThreadFocusPolicy.shouldUseFocusedThread(true, 0, 260, true));
+    assertFalse(ThreadFocusPolicy.shouldUseFocusedThread(true, 3, 260, true));
+    assertTrue(ThreadFocusPolicy.shouldUseFocusedThread(true, 3, 190, true));
   }
 }

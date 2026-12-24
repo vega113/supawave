@@ -27,12 +27,19 @@ public final class ThreadFocusPolicy {
   static final int DESKTOP_INLINE_DEPTH_LIMIT = 2;
   static final int DESKTOP_MIN_CONTENT_WIDTH_PX = 420;
   static final int MOBILE_MIN_CONTENT_WIDTH_PX = 300;
+  static final int MOBILE_MIN_EDITING_WIDTH_PX = 200;
 
   private ThreadFocusPolicy() {
   }
 
   public static boolean shouldUseFocusedThread(
       boolean mobile, int depth, int availableWidthPx, boolean editing) {
+    if (mobile && editing) {
+      // Someone writing a reply wants to see what they reply to, so the rest of
+      // the wave stays unless there is hardly any room to write.
+      return availableWidthPx < MOBILE_MIN_EDITING_WIDTH_PX;
+    }
+
     int minWidth = mobile ? MOBILE_MIN_CONTENT_WIDTH_PX : DESKTOP_MIN_CONTENT_WIDTH_PX;
 
     if (mobile) {

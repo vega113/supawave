@@ -28,6 +28,12 @@ public final class WaveletSavingStateTracker implements UnsavedDataListenerFacto
 
   public interface OverallStateListener {
     void onStateChanged(boolean hasUnsavedData);
+
+    /**
+     * Called when the server has saved something but there is still, or again,
+     * unsaved data. This happens all the time while someone types.
+     */
+    void onProgress();
   }
 
   private final Map<WaveletId, Boolean> waveletStates = new HashMap<WaveletId, Boolean>();
@@ -42,9 +48,16 @@ public final class WaveletSavingStateTracker implements UnsavedDataListenerFacto
   @Override
   public UnsavedDataListener create(final WaveletId waveletId) {
     return new UnsavedDataListener() {
+      private long lastCommitVersion;
+
       @Override
       public void onUpdate(UnsavedDataInfo unsavedDataInfo) {
+        boolean progress = unsavedDataInfo.lastCommitVersion() > lastCommitVersion;
+        lastCommitVersion = unsavedDataInfo.lastCommitVersion();
         updateWaveletState(waveletId, unsavedDataInfo.estimateUncommittedSize() != 0);
+        if (progress && hasUnsavedData) {
+          stateListener.onProgress();
+        }
       }
 
       @Override

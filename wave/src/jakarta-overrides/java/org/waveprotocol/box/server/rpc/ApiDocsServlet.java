@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.inject.Inject;
 import com.google.inject.name.Named;
+import com.typesafe.config.Config;
 import jakarta.inject.Singleton;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.waveprotocol.box.server.CoreSettingsNames;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 
 @Singleton
 @SuppressWarnings("serial")
@@ -48,13 +50,12 @@ public final class ApiDocsServlet extends HttpServlet {
               "Search, profile, and folders",
               "Export and import"));
   private final String configuredDomain;
-
-  public ApiDocsServlet() {
-    this.configuredDomain = "";
-  }
+  private final String siteUrl;
 
   @Inject
-  public ApiDocsServlet(@Named(CoreSettingsNames.WAVE_SERVER_DOMAIN) String configuredDomain) {
+  public ApiDocsServlet(Config config,
+      @Named(CoreSettingsNames.WAVE_SERVER_DOMAIN) String configuredDomain) {
+    this.siteUrl = PublicBaseUrlResolver.resolve(config);
     this.configuredDomain = configuredDomain == null ? "" : configuredDomain.trim();
   }
 
@@ -140,7 +141,7 @@ public final class ApiDocsServlet extends HttpServlet {
     }
   }
 
-  private static String renderHtml(String baseUrl) {
+  private String renderHtml(String baseUrl) {
     StringBuilder html = new StringBuilder(128000);
     html.append("<!DOCTYPE html>\n");
     html.append("<html lang=\"en\">\n");
@@ -148,6 +149,8 @@ public final class ApiDocsServlet extends HttpServlet {
     html.append("  <meta charset=\"UTF-8\">\n");
     html.append("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     html.append("  <title>SupaWave Data API</title>\n");
+    html.append("  <link rel=\"canonical\" href=\"")
+        .append(escape(siteUrl + API_DOCS_PATH)).append("\">\n");
     html.append("  <link rel=\"icon\" type=\"image/svg+xml\" href=\"/static/favicon.svg\">\n");
     html.append("  <link rel=\"alternate icon\" href=\"/static/favicon.ico\">\n");
     html.append("  <style>\n");
@@ -454,6 +457,8 @@ public final class ApiDocsServlet extends HttpServlet {
     html.append("        <a href=\"").append(LLMS_INDEX_PATH).append("\">llms.txt index</a>\n");
     html.append("        <a href=\"").append(LLMS_FULL_PATH).append("\">LLM reference</a>\n");
     html.append("        <a href=\"#operations\">24 supported operations</a>\n");
+    html.append("        <span data-nosnippet>").append(HtmlRenderer.THREADFOLD_BETA_LINK)
+        .append("</span>\n");
     html.append("      </div>\n");
     html.append("    </div>\n");
     html.append("  </header>\n");

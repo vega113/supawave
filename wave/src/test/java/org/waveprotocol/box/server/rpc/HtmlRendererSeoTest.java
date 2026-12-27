@@ -23,6 +23,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.typesafe.config.ConfigFactory;
+import java.util.List;
 import org.junit.Test;
 import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 
@@ -87,16 +88,35 @@ public final class HtmlRendererSeoTest {
   }
 
   @Test
+  public void publicWaveWithBlipsInvitesReadersToBeta() {
+    String html = HtmlRenderer.renderPublicWavePageWithBlips(
+        "Hello", "Wave", SITE + "/wave/supawave.ai/w+abc", SITE, "supawave.ai/w+abc",
+        "ada@supawave.ai", "2026-11-29", "2026-11-29", List.of(), "supawave.ai");
+    assertTrue(html.contains("Join the free Threadfold beta"));
+  }
+
+  @Test
+  public void publicDirectoryUsesSelfCanonicalForEachPage() {
+    for (int page : new int[] {1, 2}) {
+      String html = HtmlRenderer.renderPublicDirectoryPage(
+          "supawave.ai", SITE, List.of(), page, false, page > 1, 0);
+      String path = page == 1 ? "/public" : "/public?page=2";
+      assertTrue(html.contains("<link rel=\"canonical\" href=\"" + SITE + path + "\">"));
+      assertEquals(html.indexOf("rel=\"canonical\""), html.lastIndexOf("rel=\"canonical\""));
+      assertTrue(html.contains("Join the free Threadfold beta"));
+    }
+  }
+
+  @Test
   public void landingPageIncludesSisterProjectLinksWithoutNofollow() {
     String html = HtmlRenderer.renderLandingPage("supawave.ai", "", SITE);
-    String referral =
-        "https://threadfold.ai/?utm_source=supawave&amp;utm_medium=referral&amp;utm_campaign=sister_project";
-    String heroLink = "<a href=\"" + referral + "\">Threadfold</a>";
-    String footerLink = heroLink;
-    assertTrue(html.contains(
-        "Want a hosted, AI-first take on Wave? Try " + heroLink + ", from the same author"));
+    String referral = "?utm_source=supawave&amp;utm_medium=referral&amp;utm_campaign=sister_project";
+    String heroLink = "<a href=\"https://app.threadfold.ai/" + referral
+        + "\">Join the free Threadfold beta</a>";
+    String footerLink = "<a href=\"https://threadfold.ai/" + referral + "\">Threadfold</a>";
+    assertTrue(html.contains(heroLink));
     assertTrue(html.contains("Sister project: " + footerLink));
-    assertTrue(html.contains("class=\"hero-sister\""));
+    assertTrue(html.contains("<div class=\"hero-sister\" data-nosnippet>"));
     assertTrue(html.contains("class=\"landing-footer-sister\""));
     int first = html.indexOf("threadfold.ai");
     int second = html.indexOf("threadfold.ai", first + 1);

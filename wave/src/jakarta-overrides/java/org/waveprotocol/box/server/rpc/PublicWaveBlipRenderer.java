@@ -80,6 +80,11 @@ public final class PublicWaveBlipRenderer {
    * @return ordered list of rendered blip info, empty if no blips found
    */
   public static List<BlipInfo> renderBlips(ReadableWaveletData snapshot) {
+    return renderBlips(snapshot, new StringBuilder());
+  }
+
+  /** Collect visible text while rendering so line breaks survive for page metadata. */
+  static List<BlipInfo> renderBlips(ReadableWaveletData snapshot, StringBuilder preview) {
     List<BlipInfo> result = new ArrayList<>();
 
     // Find the conversation manifest document.
@@ -106,7 +111,8 @@ public final class PublicWaveBlipRenderer {
       String author = blipDoc.getAuthor() != null
           ? blipDoc.getAuthor().getAddress() : "";
       long lastModified = blipDoc.getLastModifiedTime();
-      String html = renderBlipDocToHtml(blipDoc);
+      appendPreview(preview, "\n");
+      String html = renderBlipDocToHtml(blipDoc, preview);
 
       if (!html.isEmpty()) {
         result.add(new BlipInfo(author, lastModified, html, entry.depth));
@@ -184,6 +190,14 @@ public final class PublicWaveBlipRenderer {
   // Blip document → HTML rendering
   // =========================================================================
 
+  private static void appendPreview(StringBuilder preview, String text) {
+    // Bound the extra memory independently of the size of the conversation.
+    int remaining = 1024 - preview.length();
+    if (remaining > 0) {
+      preview.append(text, 0, Math.min(text.length(), remaining));
+    }
+  }
+
   /**
    * Renders a single blip document's content to HTML. Handles:
    * <ul>
@@ -194,7 +208,7 @@ public final class PublicWaveBlipRenderer {
    *   <li>Proper text accumulation across split {@code characters()} calls</li>
    * </ul>
    */
-  private static String renderBlipDocToHtml(ReadableBlipData blipDoc) {
+  private static String renderBlipDocToHtml(ReadableBlipData blipDoc, StringBuilder preview) {
     DocOp docOp = blipDoc.getContent().asOperation();
     final StringBuilder html = new StringBuilder();
     // Track current formatting annotations.
@@ -276,6 +290,7 @@ public final class PublicWaveBlipRenderer {
         }
         // Escape and append the text. characters() can be split by
         // annotationBoundary() at any point, so we just append each chunk.
+        appendPreview(preview, chars);
         html.append(HtmlRenderer.escapeHtml(chars));
       }
 
@@ -293,6 +308,7 @@ public final class PublicWaveBlipRenderer {
         }
 
         if (DocumentConstants.LINE.equals(type) || "l:p".equals(type)) {
+          appendPreview(preview, "\n");
           // Close any open formatting spans, then close the previous block.
           closeFormattingSpans(html, inBold, inItalic, linkUrl);
           if (currentTag[0] != null) {

@@ -1,0 +1,22 @@
+{
+  "releaseId": "2026-12-27-public-pages",
+  "version": "unreleased",
+  "date": "2026-12-27",
+  "title": "Clearer previews for public waves",
+  "summary": "Shared links now show shorter wave titles and descriptions. The /wave/ shortcut opens the public directory.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "Public wave previews separate the heading from the rest of the conversation",
+        "The public directory, API documentation and changelog identify their preferred links for search engines"
+      ]
+    },
+    {
+      "type": "feature",
+      "items": [
+        "Visitors can try the free Threadfold beta from public SupaWave pages"
+      ]
+    }
+  ]
+}

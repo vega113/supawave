@@ -31,7 +31,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.TimeZone;
 import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
-import org.waveprotocol.box.common.Snippets;
 import org.waveprotocol.box.server.CoreSettingsNames;
 import org.waveprotocol.box.server.frontend.CommittedWaveletSnapshot;
 import org.waveprotocol.box.server.rpc.PublicWaveBlipRenderer.BlipInfo;
@@ -60,7 +59,8 @@ import org.waveprotocol.wave.util.logging.Log;
 public final class PublicWaveServlet extends HttpServlet {
 
   private static final Log LOG = Log.get(PublicWaveServlet.class);
-  private static final int MAX_DESCRIPTION_LENGTH = 200;
+  private static final int MAX_TITLE_LENGTH = 70;
+  private static final int MAX_DESCRIPTION_LENGTH = 160;
 
   private final String siteUrl;
   private final String waveDomain;
@@ -86,6 +86,11 @@ public final class PublicWaveServlet extends HttpServlet {
   protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
     // Extract wave ID from path: /wave/{waveId}
     String pathInfo = req.getPathInfo();
+    if ("/".equals(pathInfo)) {
+      resp.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
+      resp.setHeader("Location", req.getContextPath() + "/public");
+      return;
+    }
     if (pathInfo == null || pathInfo.length() <= 1) {
       resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Wave ID required");
       return;
@@ -134,19 +139,24 @@ public final class PublicWaveServlet extends HttpServlet {
 
     ReadableWaveletData snapshot = committedSnapshot.snapshot;
 
-    // Extract title and description from the wave content (for SEO meta tags)
-    String snippet = Snippets.renderSnippet(snapshot, MAX_DESCRIPTION_LENGTH + 200).trim();
-    String title;
-    String description;
-
-    if (snippet.isEmpty()) {
-      title = "Wave";
-      description = "";
-    } else {
-      // Title: first 80 chars or first sentence
-      title = extractTitle(snippet);
-      description = extractDescription(snippet, title);
+    // Keep the heading separate from the body, including when replies follow it.
+    StringBuilder preview = new StringBuilder();
+    List<BlipInfo> blips = PublicWaveBlipRenderer.renderBlips(snapshot, preview);
+    if (!preview.isEmpty() && Character.isHighSurrogate(preview.charAt(preview.length() - 1))) {
+      preview.setLength(preview.length() - 1);
     }
+    List<String> lines = preview.toString().lines()
+        .map(line -> line.replaceAll("(?U)\\s+", " ").trim())
+        .filter(line -> !line.isEmpty())
+        .toList();
+    String heading = lines.isEmpty() ? "Public wave" : lines.get(0);
+    String title = abbreviate(heading, MAX_TITLE_LENGTH);
+    // Prefer a complete introductory paragraph over a short subtitle.
+    List<String> paragraphs = lines.stream().skip(1).dropWhile(heading::equals).toList();
+    String body = paragraphs.stream().limit(2).filter(line -> line.length() >= 60)
+        .findFirst().orElseGet(() -> String.join(" · ", paragraphs));
+    String description = body.isEmpty()
+        ? "Read this public wave on SupaWave." : abbreviate(body, MAX_DESCRIPTION_LENGTH);
 
     // Get author and timestamps
     String author = snapshot.getCreator() != null
@@ -160,9 +170,6 @@ public final class PublicWaveServlet extends HttpServlet {
     String dateModified = lastModifiedTime > 0 ? iso8601.format(new Date(lastModifiedTime)) : null;
 
     String canonicalUrl = siteUrl + "/wave/" + waveIdStr;
-
-    // Render full blip content with author and thread structure
-    List<BlipInfo> blips = PublicWaveBlipRenderer.renderBlips(snapshot);
 
     // Render the page
     String html = HtmlRenderer.renderPublicWavePageWithBlips(
@@ -180,44 +187,12 @@ public final class PublicWaveServlet extends HttpServlet {
     resp.getWriter().write(html);
   }
 
-  /**
-   * Extracts a suitable title from the wave snippet. Uses the first line/sentence
-   * up to 80 characters.
-   */
-  private static String extractTitle(String snippet) {
-    if (snippet.length() <= 80) {
-      return snippet;
+  static String abbreviate(String text, int limit) {
+    if (text.codePointCount(0, text.length()) <= limit) {
+      return text;
     }
-    // Try to find a sentence boundary within the first 80 chars
-    int end = 80;
-    for (int i = 0; i < 80 && i < snippet.length(); i++) {
-      char c = snippet.charAt(i);
-      if (c == '.' || c == '!' || c == '?') {
-        end = i + 1;
-        break;
-      }
-    }
-    return snippet.substring(0, Math.min(end, snippet.length())).trim();
-  }
-
-  /**
-   * Extracts a description from the snippet, removing the title prefix if present.
-   * Truncates at {@link #MAX_DESCRIPTION_LENGTH} characters.
-   */
-  private static String extractDescription(String snippet, String title) {
-    String desc = snippet;
-    if (desc.startsWith(title)) {
-      desc = desc.substring(title.length()).trim();
-    }
-    if (desc.length() > MAX_DESCRIPTION_LENGTH) {
-      desc = desc.substring(0, MAX_DESCRIPTION_LENGTH).trim();
-      // Avoid cutting in the middle of a word
-      int lastSpace = desc.lastIndexOf(' ');
-      if (lastSpace > MAX_DESCRIPTION_LENGTH / 2) {
-        desc = desc.substring(0, lastSpace);
-      }
-      desc += "...";
-    }
-    return desc;
+    int end = text.offsetByCodePoints(0, limit - 1);
+    int space = text.lastIndexOf(' ', end);
+    return text.substring(0, space > end / 2 ? space : end).stripTrailing() + "…";
   }
 }

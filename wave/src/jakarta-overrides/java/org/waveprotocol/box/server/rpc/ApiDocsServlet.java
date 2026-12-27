@@ -457,7 +457,8 @@ public final class ApiDocsServlet extends HttpServlet {
     html.append("        <a href=\"").append(LLMS_INDEX_PATH).append("\">llms.txt index</a>\n");
     html.append("        <a href=\"").append(LLMS_FULL_PATH).append("\">LLM reference</a>\n");
     html.append("        <a href=\"#operations\">24 supported operations</a>\n");
-    html.append(HtmlRenderer.THREADFOLD_BETA_LINK).append("\n");
+    html.append("        <span data-nosnippet>").append(HtmlRenderer.THREADFOLD_BETA_LINK)
+        .append("</span>\n");
     html.append("      </div>\n");
     html.append("    </div>\n");
     html.append("  </header>\n");

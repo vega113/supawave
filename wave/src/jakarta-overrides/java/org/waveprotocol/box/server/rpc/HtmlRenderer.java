@@ -2549,8 +2549,8 @@ public final class HtmlRenderer {
     sb.append("      <a href=\"/api-docs\" class=\"hero-btn hero-btn-secondary\">API Docs</a>\n");
     sb.append("      <a href=\"/public\" class=\"hero-btn hero-btn-secondary\">Explore Public Waves</a>\n");
     sb.append("    </div>\n");
-    sb.append("    <p class=\"hero-sister\" data-nosnippet>From the creator of SupaWave &middot; ")
-        .append(THREADFOLD_BETA_LINK).append(" &#8594;</p>\n");
+    sb.append("    <div class=\"hero-sister\" data-nosnippet>From the creator of SupaWave &middot; ")
+        .append(THREADFOLD_BETA_LINK).append(" &#8594;</div>\n");
     sb.append("  </div>\n");
     // Hero bottom wave divider
     sb.append("  <div class=\"hero-wave\">\n");

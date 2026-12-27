@@ -54,7 +54,9 @@ public final class ApiDocsServletTest {
         "<link rel=\"canonical\" href=\"https://supawave.ai/api-docs\">"));
     assertEquals(body.toString().indexOf("rel=\"canonical\""),
         body.toString().lastIndexOf("rel=\"canonical\""));
-    assertTrue(body.toString().contains("Join the free Threadfold beta"));
+    assertTrue(body.toString().contains(
+        "<span data-nosnippet><a href=\"https://app.threadfold.ai/"));
+    assertTrue(body.toString().contains("Join the free Threadfold beta</a></span>"));
     assertTrue(body.toString().contains("Google AI Studio / Gemini"));
     assertTrue(body.toString().contains("SUPAWAVE_DATA_API_TOKEN"));
   }

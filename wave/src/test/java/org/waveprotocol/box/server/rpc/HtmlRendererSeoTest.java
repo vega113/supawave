@@ -116,7 +116,7 @@ public final class HtmlRendererSeoTest {
     String footerLink = "<a href=\"https://threadfold.ai/" + referral + "\">Threadfold</a>";
     assertTrue(html.contains(heroLink));
     assertTrue(html.contains("Sister project: " + footerLink));
-    assertTrue(html.contains("class=\"hero-sister\""));
+    assertTrue(html.contains("<div class=\"hero-sister\" data-nosnippet>"));
     assertTrue(html.contains("class=\"landing-footer-sister\""));
     int first = html.indexOf("threadfold.ai");
     int second = html.indexOf("threadfold.ai", first + 1);

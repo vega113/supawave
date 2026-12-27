@@ -122,6 +122,16 @@ public class PublicWaveSeoTest {
   }
 
   @Test
+  public void singleLongParagraphProvidesItsOwnDescription() throws Exception {
+    String paragraph = "Collaborate in real time and track every decision across all your "
+        + "projects in one shared workspace.";
+    data.appendBlipWithText(paragraph);
+    String html = render();
+    assertTrue(html.contains("… - SupaWave</title>"));
+    assertTrue(html.contains("name=\"description\" content=\"" + paragraph + "\""));
+  }
+
+  @Test
   public void emptyWaveStillHasUsefulMetadata() throws Exception {
     String html = render();
     assertTrue(html.contains("<title>Public wave - SupaWave</title>"));

@@ -155,6 +155,9 @@ public final class PublicWaveServlet extends HttpServlet {
     List<String> paragraphs = lines.stream().skip(1).dropWhile(heading::equals).toList();
     String body = paragraphs.stream().limit(2).filter(line -> line.length() >= 60)
         .findFirst().orElseGet(() -> String.join(" · ", paragraphs));
+    if (body.isEmpty() && !title.equals(heading)) {
+      body = heading;
+    }
     String description = body.isEmpty()
         ? "Read this public wave on SupaWave." : abbreviate(body, MAX_DESCRIPTION_LENGTH);
 

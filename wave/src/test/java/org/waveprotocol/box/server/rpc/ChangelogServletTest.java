@@ -21,6 +21,7 @@ package org.waveprotocol.box.server.rpc;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import com.typesafe.config.ConfigFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.PrintWriter;
@@ -38,6 +39,7 @@ public final class ChangelogServletTest {
   @Before
   public void setUp() {
     servlet = new ChangelogServlet(
+        ConfigFactory.parseString("core.public_url = \"https://supawave.ai/\""),
         new ChangelogProvider(
             new JSONArray(
                 "[{\"releaseId\":\"2026-03-27-unread-only-search-filter\","
@@ -100,6 +102,11 @@ public final class ChangelogServletTest {
 
     assertEquals("text/html; charset=UTF-8", contentType[0]);
     assertTrue(body.toString().contains("<title>What's New - SupaWave</title>"));
+    assertTrue(body.toString().contains(
+        "<link rel=\"canonical\" href=\"https://supawave.ai/changelog\">"));
+    assertEquals(body.toString().indexOf("rel=\"canonical\""),
+        body.toString().lastIndexOf("rel=\"canonical\""));
+    assertTrue(body.toString().contains("Join the free Threadfold beta"));
     assertTrue(body.toString().contains("Changelog System"));
   }
 

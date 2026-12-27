@@ -20,19 +20,23 @@ package org.waveprotocol.box.server.rpc;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.typesafe.config.Config;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.waveprotocol.box.server.authentication.email.PublicBaseUrlResolver;
 
 @Singleton
 public final class ChangelogServlet extends HttpServlet {
   private final ChangelogProvider changelogProvider;
+  private final String siteUrl;
 
   @Inject
-  public ChangelogServlet(ChangelogProvider changelogProvider) {
+  public ChangelogServlet(Config config, ChangelogProvider changelogProvider) {
+    this.siteUrl = PublicBaseUrlResolver.resolve(config);
     this.changelogProvider = changelogProvider;
   }
 
@@ -60,7 +64,7 @@ public final class ChangelogServlet extends HttpServlet {
     } else if (isHtmlPath(pathInfo)) {
       resp.setStatus(HttpServletResponse.SC_OK);
       resp.setContentType("text/html; charset=UTF-8");
-      resp.getWriter().write(HtmlRenderer.renderChangelogPage(changelogProvider.getEntries()));
+      resp.getWriter().write(HtmlRenderer.renderChangelogPage(changelogProvider.getEntries(), siteUrl));
     } else {
       resp.sendError(HttpServletResponse.SC_NOT_FOUND);
     }

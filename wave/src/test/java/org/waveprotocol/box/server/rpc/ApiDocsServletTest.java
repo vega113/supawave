@@ -18,8 +18,10 @@
  */
 package org.waveprotocol.box.server.rpc;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import com.typesafe.config.ConfigFactory;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.InvocationHandler;
@@ -30,9 +32,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 public final class ApiDocsServletTest {
+  private static ApiDocsServlet createServlet() {
+    return new ApiDocsServlet(
+        ConfigFactory.parseString("core.public_url = \"https://supawave.ai/\""),
+        "docs.example.com");
+  }
+
   @Test
   public void apiDocsHtmlIncludesBuildWithAiSection() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/api-docs", "https", "docs.example.com");
@@ -42,13 +50,18 @@ public final class ApiDocsServletTest {
 
     assertTrue(recorder.status == HttpServletResponse.SC_OK);
     assertTrue(body.toString().contains("Build with AI"));
+    assertTrue(body.toString().contains(
+        "<link rel=\"canonical\" href=\"https://supawave.ai/api-docs\">"));
+    assertEquals(body.toString().indexOf("rel=\"canonical\""),
+        body.toString().lastIndexOf("rel=\"canonical\""));
+    assertTrue(body.toString().contains("Join the free Threadfold beta"));
     assertTrue(body.toString().contains("Google AI Studio / Gemini"));
     assertTrue(body.toString().contains("SUPAWAVE_DATA_API_TOKEN"));
   }
 
   @Test
   public void apiDocsHtmlDocumentsRobotTokenLifecycleAndBundleCompatibility() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/api-docs", "https", "docs.example.com");
@@ -65,7 +78,7 @@ public final class ApiDocsServletTest {
 
   @Test
   public void apiDocsHtmlDocumentsStreamingReplyPattern() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/api-docs", "https", "docs.example.com");
@@ -82,7 +95,7 @@ public final class ApiDocsServletTest {
 
   @Test
   public void apiDocsHtmlDocumentsAttachmentBackedInlineImageFlow() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/api-docs", "https", "docs.example.com");
@@ -98,7 +111,7 @@ public final class ApiDocsServletTest {
 
   @Test
   public void llmsIndexEndpointReturnsRootLevelPointers() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/llms.txt", "https", "docs.example.com");
@@ -116,7 +129,7 @@ public final class ApiDocsServletTest {
 
   @Test
   public void llmsFullEndpointReturnsDetailedApiContract() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/llms-full.txt", "https", "docs.example.com");
@@ -140,7 +153,7 @@ public final class ApiDocsServletTest {
 
   @Test
   public void llmAliasEndpointStillReturnsDetailedApiContract() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/api/llm.txt", "https", "docs.example.com");
@@ -161,7 +174,7 @@ public final class ApiDocsServletTest {
 
   @Test
   public void unknownEndpointReturnsNotFound() throws Exception {
-    ApiDocsServlet servlet = new ApiDocsServlet("docs.example.com");
+    ApiDocsServlet servlet = createServlet();
     StringWriter body = new StringWriter();
     ResponseRecorder recorder = new ResponseRecorder();
     HttpServletRequest request = request("/nope", "https", "docs.example.com");

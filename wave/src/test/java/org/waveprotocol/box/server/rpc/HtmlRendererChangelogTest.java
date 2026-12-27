@@ -132,8 +132,8 @@ public final class HtmlRendererChangelogTest {
             + "\"sections\":[{\"type\":\"feature\",\"items\":[\"New /changelog page\"]},"
             + "{\"type\":\"fix\",\"items\":[\"Sharper upgrade banner\"]}]}]");
 
-    String html = HtmlRenderer.renderChangelogPage(entries);
-    String emptyHtml = HtmlRenderer.renderChangelogPage(new JSONArray());
+    String html = HtmlRenderer.renderChangelogPage(entries, "https://supawave.ai");
+    String emptyHtml = HtmlRenderer.renderChangelogPage(new JSONArray(), "https://supawave.ai");
 
     assertTrue("missing changelog title", html.contains("Changelog System"));
     assertTrue(

@@ -109,7 +109,7 @@ public final class PublicDirectoryServlet extends HttpServlet {
     boolean hasPrevPage = page > 1;
 
     String html = HtmlRenderer.renderPublicDirectoryPage(
-        waveDomain, digests, page, hasNextPage, hasPrevPage, totalResults);
+        waveDomain, siteUrl, digests, page, hasNextPage, hasPrevPage, totalResults);
 
     resp.setStatus(HttpServletResponse.SC_OK);
     resp.setContentType("text/html; charset=UTF-8");

@@ -2292,12 +2292,21 @@ public final class HtmlRenderer {
   // 3. Landing Page (public, for non-authenticated users)
   // =========================================================================
 
-  /**
-   * Renders the public landing page shown at / when the user is not logged in.
-   *
-   * @param domain           the wave server domain
-   * @param analyticsAccount Google Analytics account ID (may be null/empty)
-   */
+  static final String THREADFOLD_BETA_LINK =
+      "<a href=\"https://app.threadfold.ai/?utm_source=supawave&amp;utm_medium=referral"
+          + "&amp;utm_campaign=sister_project\">Join the free Threadfold beta</a>";
+
+  private static final String THREADFOLD_CSS =
+      ".beta-invite { margin:0 0 16px; padding:12px 16px; text-align:center;"
+          + " background:#e6f5fc; border-radius:12px; font-size:15px; line-height:1.5; }\n"
+          + ".beta-invite a { color:#024e77; font-weight:600; text-decoration:underline;"
+          + " text-underline-offset:3px; }\n";
+
+  private static void appendThreadfoldInvitation(StringBuilder sb) {
+    sb.append("<div class=\"beta-invite\" data-nosnippet>")
+        .append(THREADFOLD_BETA_LINK).append("</div>\n");
+  }
+
   private static void appendCanonicalAndOpenGraph(StringBuilder sb, String title,
       String description, String canonicalUrl, String ogType) {
     if (canonicalUrl == null || canonicalUrl.isEmpty()) {
@@ -2325,6 +2334,12 @@ public final class HtmlRenderer {
     return siteUrl + path;
   }
 
+  /**
+   * Renders the public landing page shown at / when the user is not logged in.
+   *
+   * @param domain           the wave server domain
+   * @param analyticsAccount Google Analytics account ID (may be null/empty)
+   */
   public static String renderLandingPage(String domain, String analyticsAccount) {
     return renderLandingPage(domain, analyticsAccount, "");
   }
@@ -2431,13 +2446,13 @@ public final class HtmlRenderer {
     sb.append("}\n");
     sb.append(".hero-sister {\n");
     sb.append("  margin: 24px auto 0; font-size: 14px; font-weight: 400;\n");
-    sb.append("  opacity: 0.85; line-height: 1.5; max-width: 540px;\n");
+    sb.append("  line-height: 1.5; max-width: 540px;\n");
     sb.append("}\n");
     sb.append(".hero-sister a {\n");
     sb.append("  color: #fff; text-decoration: underline; text-underline-offset: 2px;\n");
     sb.append("  font-weight: 600;\n");
     sb.append("}\n");
-    sb.append(".hero-sister a:hover { opacity: 1; }\n");
+    sb.append(".hero-sister a:hover { text-decoration-thickness: 2px; }\n");
 
     // Hero wave decoration
     sb.append(".hero-wave {\n");
@@ -2534,9 +2549,8 @@ public final class HtmlRenderer {
     sb.append("      <a href=\"/api-docs\" class=\"hero-btn hero-btn-secondary\">API Docs</a>\n");
     sb.append("      <a href=\"/public\" class=\"hero-btn hero-btn-secondary\">Explore Public Waves</a>\n");
     sb.append("    </div>\n");
-    sb.append("    <p class=\"hero-sister\">Want a hosted, AI-first take on Wave? Try ");
-    sb.append("<a href=\"https://threadfold.ai/?utm_source=supawave&amp;utm_medium=referral&amp;utm_campaign=sister_project\">Threadfold</a>");
-    sb.append(", from the same author &#8594;</p>\n");
+    sb.append("    <p class=\"hero-sister\" data-nosnippet>From the creator of SupaWave &middot; ")
+        .append(THREADFOLD_BETA_LINK).append(" &#8594;</p>\n");
     sb.append("  </div>\n");
     // Hero bottom wave divider
     sb.append("  <div class=\"hero-wave\">\n");
@@ -8215,7 +8229,7 @@ public final class HtmlRenderer {
     sb.append("</footer>\n");
   }
 
-  public static String renderChangelogPage(JSONArray entries) {
+  public static String renderChangelogPage(JSONArray entries, String siteUrl) {
     StringBuilder sb = new StringBuilder(32768);
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
     sb.append("<meta charset=\"UTF-8\">\n");
@@ -8224,11 +8238,12 @@ public final class HtmlRenderer {
     sb.append("<link rel=\"alternate icon\" href=\"/static/favicon.ico\">\n");
     sb.append("<title>What's New - SupaWave</title>\n");
     sb.append("<meta name=\"description\" content=\"Track the latest SupaWave releases, fixes, and improvements.\">\n");
-    sb.append("<meta property=\"og:title\" content=\"What's New - SupaWave\">\n");
-    sb.append("<meta property=\"og:description\" content=\"Track the latest SupaWave releases, fixes, and improvements.\">\n");
-    sb.append("<meta property=\"og:type\" content=\"website\">\n");
+    appendCanonicalAndOpenGraph(sb, "What's New - SupaWave",
+        "Track the latest SupaWave releases, fixes, and improvements.",
+        publicPageUrl(siteUrl, "/changelog"), "website");
     sb.append(LEGAL_PAGE_CSS);
     sb.append("<style>\n");
+    sb.append(THREADFOLD_CSS);
     sb.append(".changelog-content { max-width: 980px; margin: 0 auto; padding: 40px 32px 56px; }\n");
     sb.append(".changelog-intro { margin: 0 0 32px; color: ").append(WAVE_TEXT_MUTED).append("; font-size: 16px; line-height: 1.7; }\n");
     sb.append(".changelog-list { display: grid; gap: 20px; }\n");
@@ -8254,6 +8269,7 @@ public final class HtmlRenderer {
     sb.append("<main class=\"changelog-content\">\n");
     sb.append("<h1>What's New</h1>\n");
     sb.append("<p class=\"changelog-intro\">Recent SupaWave releases, fixes, and improvements in one place.</p>\n");
+    appendThreadfoldInvitation(sb);
     if (entries.length() == 0) {
       sb.append("<div class=\"changelog-empty\">\n");
       sb.append("  <h2>No releases yet</h2>\n");
@@ -9185,6 +9201,7 @@ public final class HtmlRenderer {
 
     // Styles
     sb.append("<style>\n");
+    sb.append(THREADFOLD_CSS);
     sb.append("*, *::before, *::after { box-sizing: border-box; }\n");
     sb.append("body {\n");
     sb.append("  margin: 0; padding: 0;\n");
@@ -9278,6 +9295,7 @@ public final class HtmlRenderer {
 
     // Content
     sb.append("<main class=\"pw-content\">\n");
+    appendThreadfoldInvitation(sb);
     sb.append("  <article class=\"pw-card\">\n");
     sb.append("    <h1 class=\"pw-title\">").append(eTitle).append("</h1>\n");
     sb.append("    <div class=\"pw-meta\">\n");
@@ -9447,6 +9465,7 @@ public final class HtmlRenderer {
 
     // Styles
     sb.append("<style>\n");
+    sb.append(THREADFOLD_CSS);
     sb.append("*, *::before, *::after { box-sizing: border-box; }\n");
     sb.append("body {\n");
     sb.append("  margin: 0; padding: 0;\n");
@@ -9616,6 +9635,7 @@ public final class HtmlRenderer {
 
     // Content
     sb.append("<main class=\"pw-content\">\n");
+    appendThreadfoldInvitation(sb);
 
     // Title card
     sb.append("  <div class=\"pw-title-card\">\n");
@@ -9802,7 +9822,7 @@ public final class HtmlRenderer {
    * @return complete HTML page as a string
    */
   public static String renderPublicDirectoryPage(
-      String domain, List<SearchResult.Digest> digests,
+      String domain, String siteUrl, List<SearchResult.Digest> digests,
       int page, boolean hasNextPage, boolean hasPrevPage, int totalResults) {
     StringBuilder sb = new StringBuilder(16384);
     sb.append("<!DOCTYPE html>\n<html dir=\"ltr\" lang=\"en\">\n<head>\n");
@@ -9814,8 +9834,15 @@ public final class HtmlRenderer {
     sb.append("<meta name=\"description\" content=\"Browse public waves on SupaWave. ");
     sb.append("Discover real-time collaborative conversations shared by the community.\">\n");
 
+    String path = page > 1 ? "/public?page=" + page : "/public";
+    appendCanonicalAndOpenGraph(sb, "Public Waves - SupaWave",
+        "Browse public waves on SupaWave. "
+            + "Discover real-time collaborative conversations shared by the community.",
+        publicPageUrl(siteUrl, path), "website");
+
     // Styles
     sb.append("<style>\n");
+    sb.append(THREADFOLD_CSS);
     sb.append("*, *::before, *::after { box-sizing: border-box; }\n");
     sb.append("body {\n");
     sb.append("  margin: 0; padding: 0;\n");
@@ -9966,6 +9993,7 @@ public final class HtmlRenderer {
 
     // Content
     sb.append("<main class=\"pd-content\">\n");
+    appendThreadfoldInvitation(sb);
 
     if (digests.isEmpty()) {
       sb.append("  <div class=\"pd-empty\">\n");

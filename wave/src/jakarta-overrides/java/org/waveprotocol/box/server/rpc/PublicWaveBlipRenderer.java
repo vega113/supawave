@@ -59,12 +59,16 @@ public final class PublicWaveBlipRenderer {
     public final long lastModifiedTime;
     public final String htmlContent;
     public final int threadDepth;
+    /** Full visible text of the original post, empty for replies. */
+    final String originalPostText;
 
-    BlipInfo(String author, long lastModifiedTime, String htmlContent, int threadDepth) {
+    BlipInfo(String author, long lastModifiedTime, String htmlContent, int threadDepth,
+        String originalPostText) {
       this.author = author;
       this.lastModifiedTime = lastModifiedTime;
       this.htmlContent = htmlContent;
       this.threadDepth = threadDepth;
+      this.originalPostText = originalPostText;
     }
   }
 
@@ -112,10 +116,14 @@ public final class PublicWaveBlipRenderer {
           ? blipDoc.getAuthor().getAddress() : "";
       long lastModified = blipDoc.getLastModifiedTime();
       appendPreview(preview, "\n");
-      String html = renderBlipDocToHtml(blipDoc, preview);
+      // Never promote a reply if the original manifest entry was deleted or empty.
+      StringBuilder original = entry == entries.get(0) && entry.depth == 0
+          ? new StringBuilder() : null;
+      String html = renderBlipDocToHtml(blipDoc, preview, original);
 
       if (!html.isEmpty()) {
-        result.add(new BlipInfo(author, lastModified, html, entry.depth));
+        result.add(new BlipInfo(author, lastModified, html, entry.depth,
+            original == null ? "" : original.toString().strip()));
       }
     }
 
@@ -208,7 +216,8 @@ public final class PublicWaveBlipRenderer {
    *   <li>Proper text accumulation across split {@code characters()} calls</li>
    * </ul>
    */
-  private static String renderBlipDocToHtml(ReadableBlipData blipDoc, StringBuilder preview) {
+  private static String renderBlipDocToHtml(ReadableBlipData blipDoc, StringBuilder preview,
+      StringBuilder original) {
     DocOp docOp = blipDoc.getContent().asOperation();
     final StringBuilder html = new StringBuilder();
     // Track current formatting annotations.
@@ -291,6 +300,9 @@ public final class PublicWaveBlipRenderer {
         // Escape and append the text. characters() can be split by
         // annotationBoundary() at any point, so we just append each chunk.
         appendPreview(preview, chars);
+        if (original != null) {
+          original.append(chars);
+        }
         html.append(HtmlRenderer.escapeHtml(chars));
       }
 
@@ -309,6 +321,9 @@ public final class PublicWaveBlipRenderer {
 
         if (DocumentConstants.LINE.equals(type) || "l:p".equals(type)) {
           appendPreview(preview, "\n");
+          if (original != null) {
+            original.append('\n');
+          }
           // Close any open formatting spans, then close the previous block.
           closeFormattingSpans(html, inBold, inItalic, linkUrl);
           if (currentTag[0] != null) {

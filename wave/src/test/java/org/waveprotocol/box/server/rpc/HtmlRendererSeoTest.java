@@ -85,6 +85,7 @@ public final class HtmlRendererSeoTest {
     assertFalse(html.contains("og-image.png"));
     assertFalse(html.contains("twitter:image"));
     assertFalse(html.contains("0.0.0.0"));
+    assertFalse(html.contains("DiscussionForumPosting"));
   }
 
   @Test
@@ -93,6 +94,7 @@ public final class HtmlRendererSeoTest {
         "Hello", "Wave", SITE + "/wave/supawave.ai/w+abc", SITE, "supawave.ai/w+abc",
         "ada@supawave.ai", "2026-11-29", "2026-11-29", List.of(), "supawave.ai");
     assertTrue(html.contains("Join the free Threadfold beta"));
+    assertFalse(html.contains("DiscussionForumPosting"));
   }
 
   @Test

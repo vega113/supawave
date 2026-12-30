@@ -9173,32 +9173,6 @@ public final class HtmlRenderer {
     sb.append("<meta name=\"twitter:title\" content=\"").append(eTitle).append("\">\n");
     sb.append("<meta name=\"twitter:description\" content=\"").append(eDesc).append("\">\n");
 
-    // JSON-LD structured data
-    sb.append("<script type=\"application/ld+json\">\n");
-    sb.append("{\n");
-    sb.append("  \"@context\": \"https://schema.org\",\n");
-    sb.append("  \"@type\": \"DiscussionForumPosting\",\n");
-    sb.append("  \"headline\": ").append(escapeJsonString(title)).append(",\n");
-    sb.append("  \"description\": ").append(escapeJsonString(description)).append(",\n");
-    sb.append("  \"url\": ").append(escapeJsonString(canonicalUrl)).append(",\n");
-    sb.append("  \"author\": {\n");
-    sb.append("    \"@type\": \"Person\",\n");
-    sb.append("    \"name\": ").append(escapeJsonString(author)).append("\n");
-    sb.append("  },\n");
-    sb.append("  \"publisher\": {\n");
-    sb.append("    \"@type\": \"Organization\",\n");
-    sb.append("    \"name\": \"SupaWave\",\n");
-    sb.append("    \"url\": ").append(escapeJsonString(siteUrl)).append("\n");
-    sb.append("  }");
-    if (datePublished != null) {
-      sb.append(",\n  \"datePublished\": ").append(escapeJsonString(datePublished));
-    }
-    if (dateModified != null) {
-      sb.append(",\n  \"dateModified\": ").append(escapeJsonString(dateModified));
-    }
-    sb.append("\n}\n");
-    sb.append("</script>\n");
-
     // Styles
     sb.append("<style>\n");
     sb.append(THREADFOLD_CSS);
@@ -9437,31 +9411,35 @@ public final class HtmlRenderer {
     sb.append("<meta name=\"twitter:title\" content=\"").append(eTitle).append("\">\n");
     sb.append("<meta name=\"twitter:description\" content=\"").append(eDesc).append("\">\n");
 
-    // JSON-LD structured data
-    sb.append("<script type=\"application/ld+json\">\n");
-    sb.append("{\n");
-    sb.append("  \"@context\": \"https://schema.org\",\n");
-    sb.append("  \"@type\": \"DiscussionForumPosting\",\n");
-    sb.append("  \"headline\": ").append(escapeJsonString(title)).append(",\n");
-    sb.append("  \"description\": ").append(escapeJsonString(description)).append(",\n");
-    sb.append("  \"url\": ").append(escapeJsonString(canonicalUrl)).append(",\n");
-    sb.append("  \"author\": {\n");
-    sb.append("    \"@type\": \"Person\",\n");
-    sb.append("    \"name\": ").append(escapeJsonString(author)).append("\n");
-    sb.append("  },\n");
-    sb.append("  \"publisher\": {\n");
-    sb.append("    \"@type\": \"Organization\",\n");
-    sb.append("    \"name\": \"SupaWave\",\n");
-    sb.append("    \"url\": ").append(escapeJsonString(siteUrl)).append("\n");
-    sb.append("  }");
-    if (datePublished != null) {
-      sb.append(",\n  \"datePublished\": ").append(escapeJsonString(datePublished));
+    // A summary or a reply cannot substitute for the full original post.
+    String original = blips == null || blips.isEmpty() ? "" : blips.get(0).originalPostText;
+    if (!original.isBlank()) {
+      sb.append("<script type=\"application/ld+json\">\n");
+      sb.append("{\n");
+      sb.append("  \"@context\": \"https://schema.org\",\n");
+      sb.append("  \"@type\": \"DiscussionForumPosting\",\n");
+      sb.append("  \"headline\": ").append(escapeJsonString(title)).append(",\n");
+      sb.append("  \"text\": ").append(escapeJsonString(original)).append(",\n");
+      sb.append("  \"description\": ").append(escapeJsonString(description)).append(",\n");
+      sb.append("  \"url\": ").append(escapeJsonString(canonicalUrl)).append(",\n");
+      sb.append("  \"author\": {\n");
+      sb.append("    \"@type\": \"Person\",\n");
+      sb.append("    \"name\": ").append(escapeJsonString(author)).append("\n");
+      sb.append("  },\n");
+      sb.append("  \"publisher\": {\n");
+      sb.append("    \"@type\": \"Organization\",\n");
+      sb.append("    \"name\": \"SupaWave\",\n");
+      sb.append("    \"url\": ").append(escapeJsonString(siteUrl)).append("\n");
+      sb.append("  }");
+      if (datePublished != null) {
+        sb.append(",\n  \"datePublished\": ").append(escapeJsonString(datePublished));
+      }
+      if (dateModified != null) {
+        sb.append(",\n  \"dateModified\": ").append(escapeJsonString(dateModified));
+      }
+      sb.append("\n}\n");
+      sb.append("</script>\n");
     }
-    if (dateModified != null) {
-      sb.append(",\n  \"dateModified\": ").append(escapeJsonString(dateModified));
-    }
-    sb.append("\n}\n");
-    sb.append("</script>\n");
 
     // Styles
     sb.append("<style>\n");

@@ -20,6 +20,7 @@
 package org.waveprotocol.box.server.rpc;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.*;
 
@@ -28,6 +29,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import org.json.JSONObject;
 import org.junit.Test;
 import org.waveprotocol.box.server.frontend.CommittedWaveletSnapshot;
 import org.waveprotocol.box.server.robots.operations.TestingWaveletData;
@@ -87,6 +89,33 @@ public class PublicWaveSeoTest {
   }
 
   @Test
+  public void discussionContainsTheCompleteVisibleOriginalOnly() throws Exception {
+    String body = "波".repeat(1100) + " end";
+    data.appendBlipWithXml("News &amp; &quot;tips&quot; &lt;/script&gt;<line/>" + body);
+    data.appendBlipWithText("Reply only");
+    String html = render();
+    assertTrue(html.contains("<p>" + body + "</p>"));
+    assertTrue(html.contains("<p>Reply only</p>"));
+
+    String tag = "<script type=\"application/ld+json\">";
+    int index = html.indexOf(tag);
+    assertTrue(index >= 0);
+    String json = html.substring(index + tag.length(), html.indexOf("</script>", index));
+    JSONObject post = new JSONObject(json);
+    assertEquals("DiscussionForumPosting", post.getString("@type"));
+    assertEquals("News & \"tips\" </script>\n" + body, post.getString("text"));
+  }
+
+  @Test
+  public void blankOriginalDoesNotPromoteAReplyToThePost() throws Exception {
+    data.appendBlipWithText("   ");
+    data.appendBlipWithText("Reply only");
+    String html = render();
+    assertTrue(html.contains("<p>Reply only</p>"));
+    assertFalse(html.contains("DiscussionForumPosting"));
+  }
+
+  @Test
   public void usesFirstLineAndSkipsRepeatedHeading() throws Exception {
     data.appendBlipWithXml("News &amp; tips<line/>News &amp; tips<line/>Try   &lt;this&gt;");
     data.appendBlipWithText("and that");
@@ -134,6 +163,7 @@ public class PublicWaveSeoTest {
   @Test
   public void emptyWaveStillHasUsefulMetadata() throws Exception {
     String html = render();
+    assertFalse(html.contains("DiscussionForumPosting"));
     assertTrue(html.contains("<title>Public wave - SupaWave</title>"));
     assertTrue(html.contains("name=\"description\" content=\"Read this public wave on SupaWave.\""));
   }

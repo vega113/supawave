@@ -1,0 +1,15 @@
+{
+  "releaseId": "2026-12-30-public-discussions",
+  "version": "unreleased",
+  "date": "2026-12-30",
+  "title": "Public waves include the original post in search markup",
+  "summary": "Search engines can now read the full opening message separately from its replies.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "Public waves with an empty opening message no longer publish incomplete discussion markup"
+      ]
+    }
+  ]
+}

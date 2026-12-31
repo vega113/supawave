@@ -1,0 +1,15 @@
+{
+  "releaseId": "2026-12-31-robots-api",
+  "version": "unreleased",
+  "date": "2026-12-31",
+  "title": "Search crawlers can skip the private robot management API",
+  "summary": "The public API documentation remains open to search engines.",
+  "sections": [
+    {
+      "type": "fix",
+      "items": [
+        "The robots.txt rules now cover the robot management endpoint, its query parameters and individual robot paths"
+      ]
+    }
+  ]
+}

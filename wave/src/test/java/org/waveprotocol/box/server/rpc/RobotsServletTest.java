@@ -29,6 +29,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.List;
 import org.junit.Test;
 
 public final class RobotsServletTest {
@@ -52,6 +53,20 @@ public final class RobotsServletTest {
     String body = getRobots(servlet);
     assertFalse(body.contains("0.0.0.0"));
     assertTrue(body.contains("Sitemap: http://wave.example.test/sitemap.xml"));
+  }
+
+  @Test
+  public void disallowsOnlyRobotManagementPathsWithinApi() throws Exception {
+    RobotsServlet servlet = new RobotsServlet(ConfigFactory.parseString(
+        "core.public_url = \"https://supawave.ai\""));
+    List<String> rules = getRobots(servlet).lines().toList();
+    assertTrue(rules.contains("Disallow: /api/robots$"));
+    assertTrue(rules.contains("Disallow: /api/robots?"));
+    assertTrue(rules.contains("Disallow: /api/robots/"));
+    assertFalse(rules.contains("Disallow: /api/robots"));
+    assertFalse(rules.contains("Disallow: /api/"));
+    assertFalse(rules.contains("Disallow: /api"));
+    assertFalse(rules.contains("Disallow: /api-docs"));
   }
 
   private static String getRobots(RobotsServlet servlet) throws Exception {

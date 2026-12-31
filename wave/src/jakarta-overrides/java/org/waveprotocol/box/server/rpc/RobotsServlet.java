@@ -60,6 +60,9 @@ public final class RobotsServlet extends HttpServlet {
     sb.append("Disallow: /fetch/\n");
     sb.append("Disallow: /search/\n");
     sb.append("Disallow: /robot/\n");
+    sb.append("Disallow: /api/robots$\n");
+    sb.append("Disallow: /api/robots?\n");
+    sb.append("Disallow: /api/robots/\n");
     sb.append("Disallow: /gadget/\n");
     sb.append("Disallow: /attachment/\n");
     sb.append("Disallow: /thumbnail/\n");
